@@ -2568,10 +2568,13 @@ impl Default for Settings {
             icon_theme_pack: String::new(),
             animations: AnimPref::System,
             folder_animations: FolderAnimPref::Off,
-            windows_file_explorer_theme: false,
+            // This fork ships the Windows File Explorer look on by default: it is the fork's reason to exist, so a fresh
+            // install opens as Explorer, not as the upstream look (the switch in Settings still turns it off).
+            windows_file_explorer_theme: true,
             menu_material: MenuMaterial::default(),
             compact_window: false,
-            explorer_metrics: false,
+            // Explorer's own measures come with the look: 12 px Segoe UI, 28 px Details rows, 32 px sidebar rows.
+            explorer_metrics: true,
             compact_menus: false,
             commandbar_over_list: false,
             commandbar_on_home: false,
