@@ -40,7 +40,7 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 fn main() -> ExitCode {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) else { return ExitCode::FAILURE };
-    let alias = local.join(r"Microsoft\WindowsApps\rustyfiles.exe");
+    let alias = local.join(r"Microsoft\WindowsApps\DustyFiles.exe");
     let check = args.len() == 1 && args[0] == CHECK_ARG;
     if installed(&alias) {
         if check {
@@ -147,7 +147,7 @@ fn ours(text: &str, me: &Path) -> bool {
     let t = text.to_lowercase();
     let me = me.to_string_lossy().to_lowercase();
     (!me.is_empty() && t.contains(&me))
-        || t.contains(r"\microsoft\windowsapps\rustyfiles.exe")
+        || t.contains(r"\microsoft\windowsapps\DustyFiles.exe")
         || t.contains(r"\windowsapps\gelenmedya.rustyfiles_")
         || t.contains(r"\rustyfiles\store\rustyfiles-open.exe")
 }
@@ -158,7 +158,7 @@ fn utf16(bytes: &[u8]) -> Vec<u16> {
 
 /// The GitHub edition (Velopack's install) is there: what both editions share stays.
 fn github_edition_installed(local: &Path) -> bool {
-    local.join(r"rustyfiles\current\rustyfiles.exe").is_file()
+    local.join(r"rustyfiles\current\DustyFiles.exe").is_file()
 }
 
 /// The default file manager, when its folder verb names us (another copy's or another program's registration stays).
@@ -306,11 +306,11 @@ mod tests {
     fn only_a_registration_naming_this_launcher_or_the_package_is_ours() {
         let me = Path::new(r"C:\Users\u\AppData\Local\rustyfiles\store\rustyfiles-open.exe");
         assert!(ours(r#""C:\Users\u\AppData\Local\rustyfiles\store\rustyfiles-open.exe" "%1""#, me));
-        assert!(ours(r#""C:\Users\u\AppData\Local\Microsoft\WindowsApps\rustyfiles.exe" "%1""#, me));
-        assert!(ours(r"C:\Program Files\WindowsApps\GelenMedya.rustyfiles_1.3.0.0_x64__3p6vatfpyx9c6\rustyfiles.exe", me));
+        assert!(ours(r#""C:\Users\u\AppData\Local\Microsoft\WindowsApps\DustyFiles.exe" "%1""#, me));
+        assert!(ours(r"C:\Program Files\WindowsApps\GelenMedya.rustyfiles_1.3.0.0_x64__3p6vatfpyx9c6\DustyFiles.exe", me));
         // the GitHub edition's own, Scoop's, another file manager's: not ours
-        assert!(!ours(r#""C:\Users\u\AppData\Local\rustyfiles\current\rustyfiles.exe" "%1""#, me));
-        assert!(!ours(r#""C:\Users\u\scoop\apps\rustyfiles\current\current\rustyfiles.exe" "%1""#, me));
+        assert!(!ours(r#""C:\Users\u\AppData\Local\rustyfiles\current\DustyFiles.exe" "%1""#, me));
+        assert!(!ours(r#""C:\Users\u\scoop\apps\rustyfiles\current\current\DustyFiles.exe" "%1""#, me));
         assert!(!ours(r#""E:\apps\fpilot\FPilot.exe" "%1""#, me));
     }
 
@@ -318,7 +318,7 @@ mod tests {
     fn the_default_file_manager_goes_only_when_it_names_us() {
         let me = Path::new(r"C:\x\rustyfiles\store\rustyfiles-open.exe");
         let theirs = scratch("theirs");
-        set(&theirs, r"Folder\shell\open", r#""C:\Users\u\AppData\Local\rustyfiles\current\rustyfiles.exe" "%1""#);
+        set(&theirs, r"Folder\shell\open", r#""C:\Users\u\AppData\Local\rustyfiles\current\DustyFiles.exe" "%1""#);
         undo_default_fm(&theirs, me);
         assert!(default_fm_undo::verb_command(&theirs, r"Folder\shell\open").is_some(), "the GitHub edition's registration stays");
         let mine = scratch("mine");

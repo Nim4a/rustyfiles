@@ -1,10 +1,15 @@
 name: Fork build
 
 # This fork's own build: the upstream CI builds x64 but keeps the exe on the runner (only ARM64 is uploaded), and its caches are
-# read-only there. Here the x64 release is uploaded as an artifact so the fork's look can be run and judged, and the cache is saved
-# so the next build of this branch starts warm. Manual only: no run on push, the fork pushes many small commits.
+# read-only there. Here the x64 release is packaged two ways — a portable zip and a per-user Inno Setup installer — and uploaded
+# as one artifact so every release ships both. Manual only: no run on push, the fork pushes many small commits.
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 1.1.0)'
+        required: true
+        default: '1.1.0'
 
 jobs:
   build-x64:
@@ -28,11 +33,26 @@ jobs:
         run: |
           New-Item -ItemType Directory publish | Out-Null
           $a = 'target/release'
-          Copy-Item "$a/rustyfiles.exe", "$a/directlook.exe", "$a/rustyfiles-shellguard.exe", "$a/rustyfiles-elevated.exe", "$a/rustyfiles-launcher.exe", "$a/rustyfiles_dialog.dll", LICENSE publish
+          Copy-Item "$a/DustyFiles.exe", "$a/directlook.exe", "$a/rustyfiles-shellguard.exe", "$a/rustyfiles-elevated.exe", "$a/rustyfiles-launcher.exe", "$a/rustyfiles_dialog.dll", LICENSE publish
+      - name: Package portable + installer
+        shell: pwsh
+        run: |
+          $ver = '${{ inputs.version }}'
+          New-Item -ItemType Directory dist | Out-Null
+          # portable zip with a top-level DustyFiles\ folder
+          New-Item -ItemType Directory stage/DustyFiles | Out-Null
+          Copy-Item publish/* stage/DustyFiles -Recurse
+          Compress-Archive -Path stage/DustyFiles -DestinationPath "dist/DustyFiles-$ver-win-x64-portable.zip"
+          # per-user installer (Inno Setup 6 is preinstalled on windows-latest; fall back to choco)
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+          & $iscc /DAppVersion=$ver "scripts/installer.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed ($LASTEXITCODE)" }
+          Get-ChildItem dist | Format-Table Name, Length
       - name: Upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: rustyfiles-explorer-x64
-          path: publish
+          name: dustyfiles-release-x64
+          path: dist
           if-no-files-found: error
           retention-days: 14

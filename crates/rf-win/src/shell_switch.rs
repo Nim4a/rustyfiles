@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 const WINLOGON: &str = r"Software\Microsoft\Windows NT\CurrentVersion\Winlogon";
 
-/// The guard's file name, next to rustyfiles.exe in an installed copy.
+/// The guard's file name, next to DustyFiles.exe in an installed copy.
 pub const GUARD_FILE: &str = "rustyfiles-shellguard.exe";
 
 /// Path to Windows' `ShellAppRuntime.exe` (present on Windows 11 22H2+; absent on Windows 10),
@@ -27,7 +27,7 @@ pub fn has_shell_app_runtime() -> bool {
     shell_app_runtime_path_in(std::env::var_os("SystemRoot").as_deref()).is_file()
 }
 
-/// The guard next to `exe` (rustyfiles.exe), when there is one: a build without it (a development build) cannot offer the switch.
+/// The guard next to `exe` (DustyFiles.exe), when there is one: a build without it (a development build) cannot offer the switch.
 pub fn guard_next_to(exe: &Path) -> Option<PathBuf> {
     Some(exe.parent()?.join(GUARD_FILE)).filter(|g| g.is_file())
 }

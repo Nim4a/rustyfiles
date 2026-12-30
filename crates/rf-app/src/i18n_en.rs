@@ -3651,5 +3651,9 @@ pub const EN: &[(&str, &str)] = &[
     ("Favoriler", "Favorites"),
     ("Konumlar", "Locations"),
     ("Dusty files'ı aç", "Open Dusty files"),
+    // Dusty files: the kill switch (close the app, bring up Windows File Explorer)
+    ("Windows Dosya Gezgini'ne dön", "Return to Windows File Explorer"),
+    ("Dusty files'ı tamamen kapatır ve Windows'un kendi Dosya Gezgini'ni açar. Açık sekmeleriniz kaydedilir.", "Closes Dusty files completely and opens Windows' own File Explorer. Your open tabs are saved."),
+    ("Dusty files'ı kapat, Windows Dosya Gezgini'ni aç", "Close Dusty files and open Windows File Explorer"),
 ];
 

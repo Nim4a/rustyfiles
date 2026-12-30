@@ -389,7 +389,7 @@ pub(crate) fn dialog_registration(mode: DialogReg) -> anyhow::Result<bool> {
             reg::enable(dll, reg::CLASSES)?;
             true
         }
-        (DialogReg::Enable, None) => anyhow::bail!("{} could not be copied from next to rustyfiles.exe", reg::DLL_NAME),
+        (DialogReg::Enable, None) => anyhow::bail!("{} could not be copied from next to DustyFiles.exe", reg::DLL_NAME),
         (DialogReg::Follow, Some(dll)) => reg::point_to(dll, reg::CLASSES),
         (DialogReg::Follow, None) => false,
     };
@@ -1440,13 +1440,13 @@ pub fn main() {
         }
     }
     // Cache the registry state for the settings page (read once, off the hot path).
-    // A picker started for another app's Open/Save (--pick) only reads: whichever rustyfiles.exe
+    // A picker started for another app's Open/Save (--pick) only reads: whichever DustyFiles.exe
     // the dialog DLL started (a test build too) must not re-point the user's registrations.
     // The dock is a side process that only reads: it neither re-points the registrations nor cleans the main app's temp copies.
     // (nor from the switcher preview, a try-out of one window: it re-points nothing in the registry, config directory or not)
     // (nor from a portable copy while the installed one is there: those registrations are the installed copy's, discussion 1208)
     let portable_beside_installed = rf_win::portable::data_dir().is_some()
-        && std::env::var_os("LOCALAPPDATA").is_some_and(|d| std::path::Path::new(&d).join(r"rustyfiles\current\rustyfiles.exe").is_file());
+        && std::env::var_os("LOCALAPPDATA").is_some_and(|d| std::path::Path::new(&d).join(r"rustyfiles\current\DustyFiles.exe").is_file());
     let registers = pick.is_none() && !dock && !switcher_preview && std::env::var_os("RUSTYFILES_CONFIG_DIR").is_none() && !portable_beside_installed;
     let _ = std::thread::Builder::new().name("rf-start-checks".into()).spawn(move || {
         // copies opened/copied out of archives days ago, and drops from archivers a transfer never finished with
@@ -1490,7 +1490,7 @@ pub fn main() {
         }
     });
 
-    // more folders on the command line (`rustyfiles.exe "C:\My Pictures" "D:\My Videos"`): each one a tab of the same window, after the
+    // more folders on the command line (`DustyFiles.exe "C:\My Pictures" "D:\My Videos"`): each one a tab of the same window, after the
     // first (issue 125). Only plain folders that are there (one that is gone is passed over without a word), after a first argument that
     // was one too.
     let more_folders: Vec<String> = if matches!(start, Some(Location::Path(_))) && select.is_none() {

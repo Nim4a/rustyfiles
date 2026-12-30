@@ -148,7 +148,7 @@ pub fn runs_elevated_elsewhere(app: &str) -> bool {
     refused
 }
 
-/// Another `rustyfiles.exe` of this very program, in this session, runs elevated while this process does not. A scan of the process
+/// Another `DustyFiles.exe` of this very program, in this session, runs elevated while this process does not. A scan of the process
 /// list: asked only when the hand-over found nobody to talk to.
 pub fn elevated_copy_runs() -> bool {
     !elevation_of(None).unwrap_or(false) && same_program_runs_elevated()

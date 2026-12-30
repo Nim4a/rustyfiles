@@ -11804,9 +11804,9 @@ impl Render for Workspace {
                 .child(action("coffee-later", t!("Sonra"), 1))
                 .child(action("coffee-no", t!("Bir daha gösterme"), 2))
         });
-        // Taskbar title follows the active folder. With a plain hyphen, as Windows' own titles have ("Downloads - File Explorer");
-        // the em dash was the odd one out on the taskbar and in Alt+Tab (discussion 861).
-        let title = format!("{} - Dusty files", self.active_tab().read(cx).title(cx));
+        // Taskbar title is the active folder's name alone: the app name is not appended, so the taskbar button and Alt+Tab read like
+        // the folder it shows ("Downloads"), not "Downloads - Dusty files".
+        let title = self.active_tab().read(cx).title(cx);
         if title != self.last_title {
             window.set_window_title(&title);
             self.last_title = title;

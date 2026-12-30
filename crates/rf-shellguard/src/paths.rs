@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::statefile::ShellStateFile;
 
-pub const HOST_FILE: &str = "rustyfiles.exe";
+pub const HOST_FILE: &str = "DustyFiles.exe";
 
 /// The folder holding `shell-state.json`: `--state-dir`, else `RUSTYFILES_CONFIG_DIR` (tests, portable use),
 /// else `%APPDATA%\rustyfiles`, the same place the app keeps its settings.
@@ -36,7 +36,7 @@ pub fn choose_state_dir(arg: Option<&Path>, test_mode: bool, env: &dyn Fn(&str) 
     }
 }
 
-/// The shell host program: `--host`, else the `host_exe` key the Settings switch wrote, else `rustyfiles.exe`
+/// The shell host program: `--host`, else the `host_exe` key the Settings switch wrote, else `DustyFiles.exe`
 /// in the guard's own folder.
 pub fn host_exe(arg: Option<&Path>, state: &ShellStateFile, current_exe: Option<&Path>) -> PathBuf {
     if let Some(p) = arg {
@@ -85,8 +85,8 @@ mod tests {
         let mut state = ShellStateFile::empty();
         let exe = Path::new("C:\\g\\guard.exe");
         assert_eq!(host_exe(None, &state, Some(exe)), PathBuf::from("C:\\g").join(HOST_FILE));
-        state.set_host_exe("C:\\app\\rustyfiles.exe");
-        assert_eq!(host_exe(None, &state, Some(exe)), PathBuf::from("C:\\app\\rustyfiles.exe"));
+        state.set_host_exe("C:\\app\\DustyFiles.exe");
+        assert_eq!(host_exe(None, &state, Some(exe)), PathBuf::from("C:\\app\\DustyFiles.exe"));
         assert_eq!(host_exe(Some(Path::new("X.exe")), &state, Some(exe)), PathBuf::from("X.exe"));
         assert_eq!(host_exe(None, &ShellStateFile::empty(), None), PathBuf::from(HOST_FILE));
     }

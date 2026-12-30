@@ -1382,8 +1382,9 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                 // "How rustyfiles runs" stands above General's sub-pages: the choice people ask about most (`run_mode`)
                 if at.cat == nav::Cat::General {
                     cards.insert(0, run_mode_card(p, &s));
-                    cards.insert(1, launch_window_card(p, &s));
-                    cards.insert(2, reuse_window_card(p, &s));
+                    cards.insert(1, kill_switch_card(p));
+                    cards.insert(2, launch_window_card(p, &s));
+                    cards.insert(3, reuse_window_card(p, &s));
                 }
                 (cat_name.to_string(), cards)
             }
@@ -1998,6 +1999,43 @@ fn reuse_window_card(p: &Palette, s: &Settings) -> AnyElement {
         t!("rustyfiles'ı yeniden başlatmak açık pencereyi öne getirsin"),
         Some(t!("Başlat menüsünden, bir kısayoldan ya da rustyfiles.exe ile klasör vermeden yeniden açınca, açık pencere (küçültülmüşse geri yüklenerek) öne gelir ve yeni sekme eklenmez. Yeni pencere Ctrl+N ile ya da menüden açılır.")),
         sw("reuse-window", p, s.reuse_window_on_launch, |s, v| s.reuse_window_on_launch = v),
+    )
+}
+
+/// The kill switch (user request): one press closes Dusty files completely and brings up Windows' own File Explorer. A danger-coloured
+/// button so the way out is unmistakable; quit_all saves the open tabs before the windows go away.
+fn kill_switch_card(p: &Palette) -> AnyElement {
+    let danger = p.danger;
+    let btn = div()
+        .id("kill-switch")
+        .h(px(32.))
+        .px_4()
+        .flex()
+        .items_center()
+        .gap_2()
+        .rounded(theme::RADIUS_SM)
+        .bg(danger)
+        .text_sm()
+        .cursor_pointer()
+        .tab_index(0)
+        .hover(|s| s.opacity(0.9))
+        .active(|s| s.opacity(0.8))
+        .text_color(rgb(0xFFFFFF))
+        .child(Icon::new(L::X).size(px(14.)))
+        .child(t!("Dusty files'ı kapat, Windows Dosya Gezgini'ni aç"))
+        .on_click(|_, _window, cx| {
+            // Bring up Windows' own File Explorer first, then close Dusty files fully (quit_all saves the session).
+            #[cfg(windows)]
+            let _ = std::process::Command::new("explorer.exe").spawn();
+            crate::background::quit_all(cx);
+        })
+        .into_any_element();
+    card(
+        p,
+        L::AppWindow,
+        t!("Windows Dosya Gezgini'ne dön"),
+        Some(t!("Dusty files'ı tamamen kapatır ve Windows'un kendi Dosya Gezgini'ni açar. Açık sekmeleriniz kaydedilir.")),
+        btn,
     )
 }
 

@@ -37,7 +37,7 @@ pub mod mft;
 /// 8: `usbstop` and `usbresume` are confirmed by the helper itself, as `deleteshared` and shortcut changes are.
 pub const HELPER_VERSION: u32 = 8;
 
-/// The helper's file name, beside `rustyfiles.exe` in the app's folder and in Program Files.
+/// The helper's file name, beside `DustyFiles.exe` in the app's folder and in Program Files.
 pub const EXE_NAME: &str = "rustyfiles-elevated.exe";
 
 /// The folder in Program Files that holds the copy the task runs.

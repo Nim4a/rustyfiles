@@ -32,7 +32,7 @@ fn main() {
 }
 
 /// The version resource (Properties > Details, and what code signing checks: every signed file names the product and its version).
-/// Written into OUT_DIR with the crate's version, as rf-app does for rustyfiles.exe.
+/// Written into OUT_DIR with the crate's version, as rf-app does for DustyFiles.exe.
 #[cfg(windows)]
 fn version_resource(description: &str, file: &str) {
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
@@ -45,7 +45,7 @@ fn version_resource(description: &str, file: &str) {
     );
     let path = out.join("version.rc");
     std::fs::write(&path, rc).expect("write version.rc");
-    // (the DLL only: `compile` also linked it into rustyfiles.exe, which depends on this crate and has a version resource of its own,
+    // (the DLL only: `compile` also linked it into DustyFiles.exe, which depends on this crate and has a version resource of its own,
     // and the two collided: LNK1123)
     embed_resource::compile_for_cdylib(&path, embed_resource::NONE).manifest_optional().expect("embed the version resource");
 }

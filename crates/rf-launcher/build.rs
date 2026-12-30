@@ -1,5 +1,5 @@
 // The icon and the version resource of rustyfiles-launcher.exe. It sits at the root of the install folder and of the portable zip as
-// rustyfiles.exe, so it shows the app's icon; its version resource says plainly that it is the launcher (Velopack's stub was given the
+// DustyFiles.exe, so it shows the app's icon; its version resource says plainly that it is the launcher (Velopack's stub was given the
 // app's own identity while packing, the shape antivirus engines flag).
 fn main() {
     #[cfg(windows)]

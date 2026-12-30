@@ -1,9 +1,9 @@
 //! Our own shell, as far as it exists (shell plan `notes/design/2026-11-12-kabuk-plan.md`).
 //!
-//! * `rustyfiles.exe --shell` is the SHELL HOST (increment A1): today it is the dock's process under another name (`--dock` stays as
+//! * `DustyFiles.exe --shell` is the SHELL HOST (increment A1): today it is the dock's process under another name (`--dock` stays as
 //!   an alias and does exactly what it did), one process for the islands, the panels and, when asked, the desktop. It knows in which
 //!   [`ShellMode`] it runs - [`ShellMode::Beside`] when Explorer owns the shell window, [`ShellMode::Shell`] otherwise - and in this
-//!   increment only reports it. `rustyfiles.exe --shell-probe` prints what the host finds, windowless and read-only ([`probe`]).
+//!   increment only reports it. `DustyFiles.exe --shell-probe` prints what the host finds, windowless and read-only ([`probe`]).
 //! * The desktop view (`desktop/`, increment F3) draws the desktop in an ordinary window (`--desktop-preview`).
 //! * Cover mode (`cover`, increment F4): with the setting `shell_desktop_cover` on, the host puts that same view over Explorer's
 //!   desktop, one borderless window per monitor.
