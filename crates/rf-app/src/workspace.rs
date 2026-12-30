@@ -8575,6 +8575,8 @@ impl Workspace {
             (b.len() <= 3 && b.len() >= 2 && b[1] == b':' && b[0].is_ascii_alphabetic()).then(|| (b[0] as char).to_ascii_uppercase())
         });
         let windows_theme = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
+        // the macOS-like folder tile (Settings › "Folder icons background") behind the icons of the folders and drives here
+        let folder_bg = cx.global::<crate::settings::Settings>().folder_icon_background && target.path().is_some();
         let (compact, medium, extra_compact, text_percent) = {
             let s = cx.global::<crate::settings::Settings>();
             (s.sidebar_compact || s.sidebar_extra_compact, s.sidebar_medium && !s.sidebar_compact && !s.sidebar_extra_compact, s.sidebar_extra_compact, s.sidebar_text_percent)
@@ -8696,15 +8698,22 @@ impl Workspace {
                 div()
                     .relative()
                     .flex_shrink_0()
-                    .child(match themed {
-                        // an animated pack icon plays only with an element id (scoped to this row's id)
-                        Some(picture) if picture.frame_count() > 1 => img(picture).size(px(icon_px)).object_fit(ObjectFit::Contain).flex_shrink_0().id("anim-icon").into_any_element(),
-                        Some(picture) => img(picture).size(px(icon_px)).object_fit(ObjectFit::Contain).flex_shrink_0().into_any_element(),
-                        None => match shell_icon {
-                            Some(image) => img(image).size(px(icon_px)).into_any_element(),
-                            None if windows_home => crate::icons::windows_home_icon(px(icon_px)),
-                            None => Icon::new(icon).size(px(icon_px)).text_color(icon_color).into_any_element(),
-                        },
+                    .child({
+                        let icon_el: AnyElement = match themed {
+                            // an animated pack icon plays only with an element id (scoped to this row's id)
+                            Some(picture) if picture.frame_count() > 1 => img(picture).size(px(icon_px)).object_fit(ObjectFit::Contain).flex_shrink_0().id("anim-icon").into_any_element(),
+                            Some(picture) => img(picture).size(px(icon_px)).object_fit(ObjectFit::Contain).flex_shrink_0().into_any_element(),
+                            None => match shell_icon {
+                                Some(image) => img(image).size(px(icon_px)).into_any_element(),
+                                None if windows_home => crate::icons::windows_home_icon(px(icon_px)),
+                                None => Icon::new(icon).size(px(icon_px)).text_color(icon_color).into_any_element(),
+                            },
+                        };
+                        if folder_bg {
+                            crate::theme::folder_icon_tile(icon_el, px(icon_px), crate::theme::kind_color(crate::icons::Category::Folder, p.dark))
+                        } else {
+                            icon_el
+                        }
                     })
                     .when_some(tag_dot, |d, c| d.child(crate::tags::corner_dot(c, p.card_bg)))
                     .when_some(letter, |d, l| {
@@ -9553,8 +9562,9 @@ impl Workspace {
         // The tags are known at once, the pins and drives above them a moment later: drawn before those, the coloured tag rows stood
         // at the top of the sidebar for the first 90 ms of a cold start and then jumped down (seen frame by frame:
         // a red and blue flash when a folder is opened with the app closed). They wait for the places.
-        // (no Tags section in the Explorer look: Win11's navigation pane has none)
-        let tag_defs = if shown("tags") && places_loaded && !explorer_look && !macos_look { cx.global::<crate::tags::Tags>().0.defs.clone() } else { Vec::new() };
+        // (no Tags section in the Explorer look: Win11's navigation pane has none — Dusty files puts it back: the coloured
+        // tag rows stay in every look, as the user asked for them back)
+        let tag_defs = if shown("tags") && places_loaded { cx.global::<crate::tags::Tags>().0.defs.clone() } else { Vec::new() };
         if !tag_defs.is_empty() {
             col = col.child(self.sidebar_fold(header(t!("Etiketler")), t!("Etiketler"), "tags", folded("tags"), rail, p, cx));
         }

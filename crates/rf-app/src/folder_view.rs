@@ -2950,10 +2950,10 @@ impl FolderView {
                     .when_some(heat.filter(|_| !selected), |d, h| d.bg(h))
                     .when(!selected, |d| d.hover(|s| s.bg(if alternating { p.stripe_hover() } else { p.hover })))
                     .child(div().flex_shrink_0().relative().on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.icon_hit = true)).child(download_marked(link_marked(
-                        faded(match &shell_icon {
+                        faded(folder_tile(match &shell_icon {
                             Some(im) => img(im.clone()).size(px(16.)).flex_shrink_0().into_any_element(),
                             None => crate::settings::loading_icon(icons::icon_for(cat), px(16.), theme::kind_color(cat, p.dark), is_dir),
-                        }, dim, px(16.)),
+                        }, px(16.), cat, p.dark, is_dir && cx.global::<crate::settings::Settings>().folder_icon_background), dim, px(16.)),
                         px(16.),
                         e.link,
                         overlay,
@@ -6531,7 +6531,13 @@ impl FolderView {
                 (pic, visual_px, (fw, fh))
             }
             None => (
-                crate::settings::loading_icon(icons::icon_for(cat), visual_px * 0.6, theme::kind_color(cat, p.dark), e.is_dir()),
+                folder_tile(
+                    crate::settings::loading_icon(icons::icon_for(cat), visual_px * 0.6, theme::kind_color(cat, p.dark), e.is_dir()),
+                    visual_px * 0.6,
+                    cat,
+                    p.dark,
+                    e.is_dir() && cx.global::<crate::settings::Settings>().folder_icon_background,
+                ),
                 visual_px * 0.6,
                 (visual_px, visual_px),
             ),
@@ -10291,12 +10297,12 @@ impl FolderView {
                         // Settings → "Show checkboxes when selecting items"
                         .when(checkboxes, |d| d.child(self.selection_check(vi, selected, "rowgrp", &p, cx)))
                         .child(div().flex_shrink_0().on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.icon_hit = true)).child(download_marked(link_marked(
-                            faded(match &shell_icon {
+                            faded(folder_tile(match &shell_icon {
                                 // (an animated pack icon plays only with an element id, as in `grid_cell`)
                                 Some(im) if im.frame_count() > 1 => img(im.clone()).size(px(16.)).flex_shrink_0().id(("anim-row-icon", ei as usize)).into_any_element(),
                                 Some(im) => img(im.clone()).size(px(16.)).flex_shrink_0().into_any_element(),
                                 None => crate::settings::loading_icon(icons::icon_for(cat), px(16.), theme::kind_color(cat, p.dark), e.is_dir()),
-                            }, dim, px(16.)),
+                            }, px(16.), cat, p.dark, e.is_dir() && cx.global::<crate::settings::Settings>().folder_icon_background), dim, px(16.)),
                             px(16.),
                             e.link,
                             overlay,
@@ -11110,6 +11116,7 @@ impl FolderView {
         let drives = places.drives.clone();
         let windows_file_explorer_theme = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
         let sidebar_windows_icons = cx.global::<crate::settings::Settings>().sidebar_windows_icons;
+        let folder_icon_background = cx.global::<crate::settings::Settings>().folder_icon_background;
         let devices = places.devices.clone();
         let network = places.network.clone();
         let (hidden, cleared, removed) = {
@@ -11224,9 +11231,9 @@ impl FolderView {
         // the tiles a click selects, in the order they are drawn, for the arrow keys (issue 2072)
         let mut nav: Vec<HomeGroup> = Vec::new();
         if shown("quick") {
-            nav.push(HomeGroup { cols: tile_cols(avail, 140., 220., 12.) as usize, items: pinned.iter().map(|f| (f.path.clone(), true)).collect(), names: pinned.iter().map(crate::places::pin_title).collect(), kind: 0 });
+            nav.push(HomeGroup { cols: tile_cols(avail, 180., 280., 12.) as usize, items: pinned.iter().map(|f| (f.path.clone(), true)).collect(), names: pinned.iter().map(crate::places::pin_title).collect(), kind: 0 });
         }
-        let mut pinned_grid = div().grid().grid_cols(tile_cols(avail, 140., 220., 12.)).gap_3();
+        let mut pinned_grid = div().grid().grid_cols(tile_cols(avail, 180., 280., 12.)).gap_3();
         let labels = {
             let named: Vec<(String, &std::path::Path)> = pinned.iter().map(|f| (crate::places::pin_title(f), f.path.as_path())).collect();
             crate::places::pin_labels(&named)
@@ -11238,19 +11245,21 @@ impl FolderView {
             // icon (imageres.dll, shell32.dll) showed it there and a drawn glyph here (Discord, 2026-12-16: "Different icons in sidebar and quick access")
             let shell_icon = if windows_file_explorer_theme || sidebar_windows_icons {
                 self.images.update(cx, |images, cx| {
-                    images.shell_icon_ui(&path.to_string_lossy(), 28, cx)
+                    images.shell_icon_ui(&path.to_string_lossy(), 40, cx)
                 })
             } else {
                 self.images.update(cx, |images, cx| {
-                    images.custom_folder_icon_ui(&path, 28, cx)
+                    images.custom_folder_icon_ui(&path, 40, cx)
                 })
             };
             let mut names = crate::icon_theme::special_folder_names(&f.path).to_vec();
             names.extend_from_slice(crate::icon_theme::FOLDER_NAMES);
-            let picture = item_icon(cx, &f.path, &names, Category::Folder, "", true, 28.);
+            let picture = item_icon(cx, &f.path, &names, Category::Folder, "", true, 40.);
+            let pin_icon = home_icon(picture.or(shell_icon), f.icon, 40., (!windows_file_explorer_theme).then_some(p.accent));
+            let pin_icon = if folder_icon_background { theme::folder_icon_tile(pin_icon, px(40.), theme::kind_color(Category::Folder, p.dark)) } else { pin_icon };
             pinned_grid = pinned_grid.child(
                 card(("pin", i).into())
-                    .child(home_icon(picture.or(shell_icon), f.icon, 28., (!windows_file_explorer_theme).then_some(p.accent)))
+                    .child(pin_icon)
                     .child(div().text_sm().child(labels[i].clone()))
                     .when(picked(0, i, &path), |d| d.bg(p.selection).border_color(p.accent).child(home_reveal_probe(home_probe_view.clone())))
                     .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| this.home_tile_click(path.clone(), ev, cx)))
@@ -11292,7 +11301,7 @@ impl FolderView {
             let usage_root = d.root.clone();
             let shell_icon = if windows_file_explorer_theme {
                 self.images.update(cx, |images, cx| {
-                    images.shell_icon_ui(&root.to_string_lossy(), 28, cx)
+                    images.shell_icon_ui(&root.to_string_lossy(), 36, cx)
                 })
             } else {
                 None
@@ -11388,7 +11397,10 @@ impl FolderView {
                         h_flex()
                             .gap_3()
                             .items_center()
-                            .child(home_icon(pack_icon(cx, places::drive_icon_names(d.kind), 28.).or(shell_icon), places::drive_icon(&d), 28., (!windows_file_explorer_theme).then_some(p.text_secondary)))
+                            .child({
+                                let ic = home_icon(pack_icon(cx, places::drive_icon_names(d.kind), 36.).or(shell_icon), places::drive_icon(&d), 36., (!windows_file_explorer_theme).then_some(p.text_secondary));
+                                if folder_icon_background { theme::folder_icon_tile(ic, px(36.), theme::kind_color(Category::Folder, p.dark)) } else { ic }
+                            })
                             .child(
                                 // (min_w_0 and the ellipsis: a long network drive name (a share name with its server) pushed
                                 // the bar and the usage button out of the card)
@@ -11498,16 +11510,16 @@ impl FolderView {
                     drive_sections.push(v_flex().gap_2().child(section(title)).child(v_flex().max_w(px(table_w)).gap_0p5().child(header).children(cards)).into_any_element());
                     continue;
                 }
-                nav.push(HomeGroup { cols: tile_cols(avail, 240., 340., 12.) as usize, items: roots, names, kind: drive_kind(key) });
+                nav.push(HomeGroup { cols: tile_cols(avail, 300., 420., 12.) as usize, items: roots, names, kind: drive_kind(key) });
                 drive_sections.push(
-                    v_flex().gap_4().child(section(title)).child(div().grid().grid_cols(tile_cols(avail, 240., 340., 12.)).gap_3().children(cards)).into_any_element(),
+                    v_flex().gap_4().child(section(title)).child(div().grid().grid_cols(tile_cols(avail, 300., 420., 12.)).gap_3().children(cards)).into_any_element(),
                 );
             }
         }
 
         // phones and cameras (not drives): none connected = no group at all
         let has_devices = !devices.is_empty();
-        let mut device_grid = div().grid().grid_cols(tile_cols(avail, 240., 340., 12.)).gap_3();
+        let mut device_grid = div().grid().grid_cols(tile_cols(avail, 300., 420., 12.)).gap_3();
         for (i, d) in devices.into_iter().enumerate() {
             let loc = Location::Shell { parsing: d.parsing.clone(), name: d.name.clone() };
             device_grid = device_grid.child(
@@ -11516,14 +11528,14 @@ impl FolderView {
                         h_flex()
                             .gap_3()
                             .items_center()
-                            .child(home_icon(pack_icon(cx, &["multimedia-player", "drive-removable-media"], 28.), L::Usb, 28., Some(p.text_secondary)))
+                            .child(home_icon(pack_icon(cx, &["multimedia-player", "drive-removable-media"], 36.), L::Usb, 36., Some(p.text_secondary)))
                             .child(div().flex_1().min_w_0().text_sm().overflow_hidden().text_ellipsis().whitespace_nowrap().child(d.name)),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| this.navigate(loc.clone(), cx))),
             );
         }
 
-        let mut tag_grid = div().grid().grid_cols(tile_cols(avail, 140., 220., 12.)).gap_3();
+        let mut tag_grid = div().grid().grid_cols(tile_cols(avail, 180., 280., 12.)).gap_3();
         let has_tags = !tags.is_empty() && shown("tags");
         for (id, name, color, count) in tags {
             tag_grid = tag_grid.child(
@@ -11540,10 +11552,10 @@ impl FolderView {
             );
         }
 
-        let mut network_grid = div().grid().grid_cols(tile_cols(avail, 240., 340., 12.)).gap_3();
+        let mut network_grid = div().grid().grid_cols(tile_cols(avail, 300., 420., 12.)).gap_3();
         let has_network = !network.is_empty() && shown("network");
         if has_network {
-            nav.push(HomeGroup { cols: tile_cols(avail, 240., 340., 12.) as usize, items: network.iter().map(|(_, t)| (t.clone(), true)).collect(), names: network.iter().map(|(n, _)| n.clone()).collect(), kind: 4 });
+            nav.push(HomeGroup { cols: tile_cols(avail, 300., 420., 12.) as usize, items: network.iter().map(|(_, t)| (t.clone(), true)).collect(), names: network.iter().map(|(n, _)| n.clone()).collect(), kind: 4 });
         }
         for (i, (name, target)) in network.into_iter().enumerate() {
             let shown_target = target.to_string_lossy().into_owned();
@@ -11553,7 +11565,7 @@ impl FolderView {
                         h_flex()
                             .gap_3()
                             .items_center()
-                            .child(home_icon(pack_icon(cx, &["folder-network", "network-workgroup"], 28.), L::Network, 28., Some(p.text_secondary)))
+                            .child(home_icon(pack_icon(cx, &["folder-network", "network-workgroup"], 36.), L::Network, 36., Some(p.text_secondary)))
                             .child(
                                 v_flex()
                                     .flex_1()
@@ -12964,10 +12976,10 @@ fn static_column(
                             .when(on && !crate::settings::explorer_metrics(), |d| d.font_weight(FontWeight::MEDIUM))
                             .when(!on && alternating && i % 2 == 1, |d| d.bg(pal.stripe()))
                             .when(!on, |d| d.hover(|s| s.bg(hover)).text_color(pal.text_secondary))
-                            .child(match &shell_icon {
+                            .child(folder_tile(match &shell_icon {
                                 Some(im) => img(im.clone()).size(px(16.)).flex_shrink_0().into_any_element(),
                                 None => crate::settings::loading_icon(icons::icon_for(cat), px(16.), theme::kind_color(cat, pal.dark), is_dir),
-                            })
+                            }, px(16.), cat, pal.dark, is_dir && cx.global::<crate::settings::Settings>().folder_icon_background))
                             .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(crate::rtl::display_text(&shown_name(e, ext))))
                             .when(is_dir, |d| d.child(Icon::new(L::ChevronRight).size(px(12.)).text_color(pal.text_tertiary)))
                             // the press is the row's: the list's background under the columns took it as a click on nothing and
@@ -14776,6 +14788,16 @@ mod rename_name_tests {
 /// The square another program's overlay picture is drawn in, at the bottom left of an icon drawn `size` wide.
 fn overlay_box(size: Pixels) -> Pixels {
     size.min(px(48.))
+}
+
+/// The "Folder icons background" setting: a folder's icon on a soft rounded tile (`theme::folder_icon_tile`); with the
+/// setting off, the icon stays bare. `on` is the setting and that the item is a folder.
+fn folder_tile(icon: AnyElement, box_px: Pixels, cat: Category, dark: bool, on: bool) -> AnyElement {
+    if on {
+        theme::folder_icon_tile(icon, box_px, theme::kind_color(cat, dark))
+    } else {
+        icon
+    }
 }
 
 /// `icon` with the marks drawn over it: another program's overlay (`overlay`, icon-sized with its mark in a corner, as Explorer draws

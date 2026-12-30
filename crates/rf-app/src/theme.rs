@@ -590,6 +590,22 @@ pub fn kind_color(cat: crate::icons::Category, dark: bool) -> Hsla {
     h
 }
 
+/// The "Folder icons background" setting: a folder's icon on a soft rounded tile of its own colour, as macOS shows its
+/// icons. `box_px` is the icon's own square; the tile is a little larger and the icon stays centred in it.
+pub fn folder_icon_tile(icon: AnyElement, box_px: Pixels, color: Hsla) -> AnyElement {
+    let tile = box_px + px(8.);
+    div()
+        .flex()
+        .flex_shrink_0()
+        .items_center()
+        .justify_center()
+        .size(tile)
+        .rounded(px(f32::from(tile) * 0.28))
+        .bg(color.opacity(0.18))
+        .child(icon)
+        .into_any_element()
+}
+
 /// The selection marker shared by every list (sidebar, details, columns, menus): a short
 /// rounded accent bar on the left edge of a selected row. The row must be `relative()`.
 pub fn selection_pill(p: &Palette) -> Div {

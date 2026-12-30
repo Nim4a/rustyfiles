@@ -3823,6 +3823,13 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         )),
         (ag(AppearanceGroup::Window), card(
             p,
+            L::Folder,
+            t!("Klasör simgelerinin arka planı"),
+            Some(t!("Klasör simgeleri macOS'taki gibi yumuşak, yuvarlatılmış bir zemin üzerinde durur: kenar çubuğu, listeler ve Ana Sayfa")),
+            sw("folder-icon-bg", p, s.folder_icon_background, |s, v| s.folder_icon_background = v),
+        )),
+        (ag(AppearanceGroup::Window), card(
+            p,
             L::Ruler,
             t!("Dosya Gezgini'nin ölçüleri"),
             Some(t!("Windows Dosya Gezgini görünümünde onun ölçüleri: listede ve kenar çubuğunda 12 piksel Segoe UI (açık temada siyah), Ayrıntılar satırları 28, kenar çubuğu satırları 32 piksel")),

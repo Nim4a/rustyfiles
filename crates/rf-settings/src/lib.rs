@@ -1552,6 +1552,10 @@ pub struct Settings {
     /// exclusive with the Windows File Explorer look (the Settings selector sets exactly one of them).
     #[serde(default)]
     pub macos_finder_theme: bool,
+    /// macOS-like folder icons: a soft rounded tile behind each folder's icon in the sidebar, the lists and Home
+    /// (off by default; Settings › Appearance).
+    #[serde(default)]
+    pub folder_icon_background: bool,
     pub menu_material: MenuMaterial,
     /// "Compact window": the tab row, the address bar and the command bar are thinner and the content card has no margin or round
     /// corners at its right and bottom; icons and text keep their size (a Discord request, 2026-11-22: room on small laptop screens).
@@ -2577,6 +2581,7 @@ impl Default for Settings {
             // install opens as Explorer, not as the upstream look (the switch in Settings still turns it off).
             windows_file_explorer_theme: true,
             macos_finder_theme: false,
+            folder_icon_background: false,
             menu_material: MenuMaterial::default(),
             compact_window: false,
             // Explorer's own measures come with the look: 12 px Segoe UI, 28 px Details rows, 32 px sidebar rows.
