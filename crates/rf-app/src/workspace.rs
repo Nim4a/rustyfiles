@@ -7425,7 +7425,7 @@ impl Workspace {
         // (Explorer's address row ends with the search box; the status button stands there only while a transfer runs or needs attention)
         let status_btn_shown = !explorer_look || {
             let o = self.ops.read(cx);
-            o.running() > 0 || o.unseen_failure || o.open || matches!(crate::installer::state(), crate::installer::State::Ready(_))
+            o.running() > 0 || o.unseen_failure() || o.open || matches!(crate::installer::state(), crate::installer::State::Ready(_))
         };
         h_flex()
             .w_full()

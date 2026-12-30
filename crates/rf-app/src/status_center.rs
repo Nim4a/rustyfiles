@@ -289,6 +289,11 @@ impl Ops {
         self.ops.iter().filter(|o| o.phase == OpPhase::Running).count()
     }
 
+    /// (a finished transfer failed and nobody has looked at it yet: the address-row button must stay visible for it)
+    pub fn unseen_failure(&self) -> bool {
+        self.unseen_failure
+    }
+
     /// For a window that has no Status Center button of its own (the desktop): the newest running operation and the newest failure.
     pub fn glance(&self) -> Glance {
         glance_of(&self.ops)
