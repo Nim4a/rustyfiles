@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use gpui_kit::RenderImage;
 use gpui_kit::*;
+use image::GenericImageView;
 
 /// Lucide's `folder` icon (24 × 24): the outline the app's own folder icons are drawn from.
 const FOLDER_D: &str = "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z";
