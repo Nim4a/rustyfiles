@@ -8452,7 +8452,7 @@ impl FolderView {
         let (tx, rx) = futures::channel::oneshot::channel::<Option<PathBuf>>();
         rf_win::sta::run(move |owner| {
             use rf_win::dialogs::{Pick, pick};
-            let filters = [(images_label, "*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif".to_string())];
+            let filters = [(images_label, "*.png;*.jpg;*.jpeg;*.webp".to_string())];
             let f: Vec<(&str, &str)> = filters.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
             let r = pick(owner, &title, Pick::File { filters: &f });
             let _ = tx.send(r);
