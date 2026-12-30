@@ -8575,8 +8575,11 @@ impl Workspace {
             (b.len() <= 3 && b.len() >= 2 && b[1] == b':' && b[0].is_ascii_alphabetic()).then(|| (b[0] as char).to_ascii_uppercase())
         });
         let windows_theme = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
-        // the macOS-like folder tile (Settings › "Folder icons background") behind the icons of the folders and drives here
-        let folder_bg = cx.global::<crate::settings::Settings>().folder_icon_background && target.path().is_some();
+        // Dusty files: a folder the user gave a picture to wears it as its icon's fill
+        let pattern = target.path().and_then(|path| {
+            let s = cx.global::<crate::settings::Settings>();
+            crate::folder_pattern::picture(&s.folder_patterns, path, (icon_px * 2.) as u32, crate::theme::kind_color(crate::icons::Category::Folder, p.dark))
+        });
         let (compact, medium, extra_compact, text_percent) = {
             let s = cx.global::<crate::settings::Settings>();
             (s.sidebar_compact || s.sidebar_extra_compact, s.sidebar_medium && !s.sidebar_compact && !s.sidebar_extra_compact, s.sidebar_extra_compact, s.sidebar_text_percent)
@@ -8709,10 +8712,9 @@ impl Workspace {
                                 None => Icon::new(icon).size(px(icon_px)).text_color(icon_color).into_any_element(),
                             },
                         };
-                        if folder_bg {
-                            crate::theme::folder_icon_tile(icon_el, px(icon_px), crate::theme::kind_color(crate::icons::Category::Folder, p.dark))
-                        } else {
-                            icon_el
+                        match pattern {
+                            Some(im) => img(im).size(px(icon_px)).object_fit(ObjectFit::Contain).flex_shrink_0().into_any_element(),
+                            None => icon_el,
                         }
                     })
                     .when_some(tag_dot, |d, c| d.child(crate::tags::corner_dot(c, p.card_bg)))

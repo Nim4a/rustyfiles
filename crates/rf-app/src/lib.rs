@@ -94,6 +94,7 @@ mod i18n;
 #[cfg(test)]
 pub(crate) use rf_i18n::i18n_en;
 mod folder_history;
+mod folder_pattern;
 mod folder_view;
 mod icons;
 mod icon_theme;

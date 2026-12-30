@@ -2925,6 +2925,8 @@ impl FolderView {
                     .child(crate::rtl::display_text(&self.row_label(e, ext, self.renamed.as_ref())))
                     .into_any_element(),
             };
+            // Dusty files: the folder's own picture as its fill, when the user gave one
+            let pattern = if is_dir { self.pattern_picture(self.path_of(ei).as_deref(), 16., p.dark, cx) } else { None };
             out.push(
                 h_flex()
                     .id(("crow", vi))
@@ -2950,10 +2952,10 @@ impl FolderView {
                     .when_some(heat.filter(|_| !selected), |d, h| d.bg(h))
                     .when(!selected, |d| d.hover(|s| s.bg(if alternating { p.stripe_hover() } else { p.hover })))
                     .child(div().flex_shrink_0().relative().on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.icon_hit = true)).child(download_marked(link_marked(
-                        faded(folder_tile(match &shell_icon {
-                            Some(im) => img(im.clone()).size(px(16.)).flex_shrink_0().into_any_element(),
+                        faded(match pattern.or_else(|| shell_icon.clone()) {
+                            Some(im) => img(im).size(px(16.)).flex_shrink_0().into_any_element(),
                             None => crate::settings::loading_icon(icons::icon_for(cat), px(16.), theme::kind_color(cat, p.dark), is_dir),
-                        }, px(16.), cat, p.dark, is_dir && cx.global::<crate::settings::Settings>().folder_icon_background), dim, px(16.)),
+                        }, dim, px(16.)),
                         px(16.),
                         e.link,
                         overlay,
@@ -6517,6 +6519,9 @@ impl FolderView {
         // it too: issue 1011)
         let tag_dot = self.path_of(ei).and_then(|p| crate::tags::first_color(&p, cx));
         // (and the picture's own drawn size inside the square box: the corner play mark sits on the picture, not on the box)
+        // Dusty files: a folder the user gave a picture to wears it as its icon's fill
+        let pattern = if e.is_dir() { self.pattern_picture(self.path_of(ei).as_deref(), f32::from(visual_px) * 0.6, p.dark, cx) } else { None };
+        let thumb = pattern.or(thumb);
         let (visual, drawn_px, pic): (AnyElement, Pixels, (Pixels, Pixels)) = match thumb {
             Some(im) => {
                 // The picture's own proportions, fitted to the square box by hand: a portrait picture (a phone's video) kept the box's
@@ -6531,13 +6536,7 @@ impl FolderView {
                 (pic, visual_px, (fw, fh))
             }
             None => (
-                folder_tile(
-                    crate::settings::loading_icon(icons::icon_for(cat), visual_px * 0.6, theme::kind_color(cat, p.dark), e.is_dir()),
-                    visual_px * 0.6,
-                    cat,
-                    p.dark,
-                    e.is_dir() && cx.global::<crate::settings::Settings>().folder_icon_background,
-                ),
+                crate::settings::loading_icon(icons::icon_for(cat), visual_px * 0.6, theme::kind_color(cat, p.dark), e.is_dir()),
                 visual_px * 0.6,
                 (visual_px, visual_px),
             ),
@@ -8437,6 +8436,47 @@ impl FolderView {
         self.places.update(cx, |p, cx| p.refresh(cx));
     }
 
+    /// Dusty files: the picture the user gave this folder as its icon's fill (`Settings::folder_patterns`), drawn at `px`
+    /// square in the folder tint (`dark` picks the light or dark tint). `None` when the folder has no picture.
+    fn pattern_picture(&self, path: Option<&Path>, px: f32, dark: bool, cx: &mut Context<Self>) -> Option<Arc<RenderImage>> {
+        let path = path?;
+        let s = cx.global::<crate::settings::Settings>();
+        crate::folder_pattern::picture(&s.folder_patterns, path, (px * 2.).ceil() as u32, theme::kind_color(Category::Folder, dark))
+    }
+
+    /// Dusty files: pick a picture and use it as the fill of `folder`'s icon ("folder pattern").
+    pub(crate) fn choose_folder_pattern(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let _ = window;
+        let title = t!("Klasör deseni seç…").to_string();
+        let images_label = t!("Resimler").to_string();
+        let (tx, rx) = futures::channel::oneshot::channel::<Option<PathBuf>>();
+        rf_win::sta::run(move |owner| {
+            use rf_win::dialogs::{Pick, pick};
+            let filters = [(images_label, "*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif".to_string())];
+            let f: Vec<(&str, &str)> = filters.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+            let r = pick(owner, &title, Pick::File { filters: &f });
+            let _ = tx.send(r);
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Some(image)) = rx.await else { return };
+            let _ = this.update(cx, |v, cx| {
+                crate::settings::update(cx, |s| crate::folder_pattern::set(&mut s.folder_patterns, &folder, &image));
+                crate::folder_pattern::forget();
+                v.refresh(cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Dusty files: take the picture off `folder`'s icon.
+    pub(crate) fn clear_folder_pattern(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
+        crate::settings::update(cx, |s| crate::folder_pattern::clear(&mut s.folder_patterns, &folder));
+        crate::folder_pattern::forget();
+        self.refresh(cx);
+        cx.notify();
+    }
+
     /// The icon the list shows for `path`, one of the selected rows, once it has come (Windows' icon of its type).
     pub(crate) fn row_icon_of(&self, path: &Path, cx: &mut Context<Self>) -> Option<Arc<RenderImage>> {
         let ei = self.selected.iter().copied().find(|&i| self.path_of(i).as_deref() == Some(path))?;
@@ -10012,6 +10052,8 @@ impl FolderView {
             // a folder's row shows what is in it (Settings › "Show thumbnails"), a file's its icon
             let previews = cx.global::<crate::settings::Settings>().show_thumbnails;
             let shell_icon = parent.and_then(|d| self.images.update(cx, |c, cx| c.row_picture(&d, e, previews, cx)));
+            // Dusty files: a folder the user gave a picture to wears it as its icon's fill
+            let pattern = if e.is_dir() { self.pattern_picture(self.path_of(ei).as_deref(), 16., p.dark, cx) } else { None };
             let overlay = self.overlay_of(ei, px(16.), cx);
             let e = &self.entries[ei as usize];
             let git_state = self.git.as_ref().and_then(|g| rf_win::git::state_for_child(g, self.parent_of(ei)?, &e.name));
@@ -10297,12 +10339,12 @@ impl FolderView {
                         // Settings → "Show checkboxes when selecting items"
                         .when(checkboxes, |d| d.child(self.selection_check(vi, selected, "rowgrp", &p, cx)))
                         .child(div().flex_shrink_0().on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.icon_hit = true)).child(download_marked(link_marked(
-                            faded(folder_tile(match &shell_icon {
+                            faded(match pattern.or_else(|| shell_icon.clone()) {
                                 // (an animated pack icon plays only with an element id, as in `grid_cell`)
                                 Some(im) if im.frame_count() > 1 => img(im.clone()).size(px(16.)).flex_shrink_0().id(("anim-row-icon", ei as usize)).into_any_element(),
                                 Some(im) => img(im.clone()).size(px(16.)).flex_shrink_0().into_any_element(),
                                 None => crate::settings::loading_icon(icons::icon_for(cat), px(16.), theme::kind_color(cat, p.dark), e.is_dir()),
-                            }, px(16.), cat, p.dark, e.is_dir() && cx.global::<crate::settings::Settings>().folder_icon_background), dim, px(16.)),
+                            }, dim, px(16.)),
                             px(16.),
                             e.link,
                             overlay,
@@ -11116,7 +11158,6 @@ impl FolderView {
         let drives = places.drives.clone();
         let windows_file_explorer_theme = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
         let sidebar_windows_icons = cx.global::<crate::settings::Settings>().sidebar_windows_icons;
-        let folder_icon_background = cx.global::<crate::settings::Settings>().folder_icon_background;
         let devices = places.devices.clone();
         let network = places.network.clone();
         let (hidden, cleared, removed) = {
@@ -11255,8 +11296,10 @@ impl FolderView {
             let mut names = crate::icon_theme::special_folder_names(&f.path).to_vec();
             names.extend_from_slice(crate::icon_theme::FOLDER_NAMES);
             let picture = item_icon(cx, &f.path, &names, Category::Folder, "", true, 40.);
-            let pin_icon = home_icon(picture.or(shell_icon), f.icon, 40., (!windows_file_explorer_theme).then_some(p.accent));
-            let pin_icon = if folder_icon_background { theme::folder_icon_tile(pin_icon, px(40.), theme::kind_color(Category::Folder, p.dark)) } else { pin_icon };
+            let pin_icon = match self.pattern_picture(Some(&f.path), 40., p.dark, cx) {
+                Some(im) => img(im).size(px(40.)).object_fit(ObjectFit::Contain).flex_shrink_0().into_any_element(),
+                None => home_icon(picture.or(shell_icon), f.icon, 40., (!windows_file_explorer_theme).then_some(p.accent)),
+            };
             pinned_grid = pinned_grid.child(
                 card(("pin", i).into())
                     .child(pin_icon)
@@ -11399,7 +11442,7 @@ impl FolderView {
                             .items_center()
                             .child({
                                 let ic = home_icon(pack_icon(cx, places::drive_icon_names(d.kind), 36.).or(shell_icon), places::drive_icon(&d), 36., (!windows_file_explorer_theme).then_some(p.text_secondary));
-                                if folder_icon_background { theme::folder_icon_tile(ic, px(36.), theme::kind_color(Category::Folder, p.dark)) } else { ic }
+                                ic
                             })
                             .child(
                                 // (min_w_0 and the ellipsis: a long network drive name (a share name with its server) pushed
@@ -12954,6 +12997,8 @@ fn static_column(
                     .map(|i| {
                         let e = &list[i];
                         let shell_icon = view.update(cx, |v, cx| v.images.update(cx, |c, cx| c.row_picture(&dir, e, previews, cx)));
+                        // Dusty files: a folder the user gave a picture to wears it as its icon's fill
+                        let pattern = if e.is_dir() { view.update(cx, |v, cx| v.pattern_picture(Some(dir.join(&*e.name).as_path()), 16., pal.dark, cx)) } else { None };
                         let on = highlight.as_deref() == Some(&*e.name);
                         let cat = view.update(cx, |v, cx| v.images.update(cx, |c, cx| c.entry_category(&dir, e, cx)));
                         let target = dir.join(&*e.name);
@@ -12976,10 +13021,10 @@ fn static_column(
                             .when(on && !crate::settings::explorer_metrics(), |d| d.font_weight(FontWeight::MEDIUM))
                             .when(!on && alternating && i % 2 == 1, |d| d.bg(pal.stripe()))
                             .when(!on, |d| d.hover(|s| s.bg(hover)).text_color(pal.text_secondary))
-                            .child(folder_tile(match &shell_icon {
-                                Some(im) => img(im.clone()).size(px(16.)).flex_shrink_0().into_any_element(),
+                            .child(match pattern.or_else(|| shell_icon.clone()) {
+                                Some(im) => img(im).size(px(16.)).flex_shrink_0().into_any_element(),
                                 None => crate::settings::loading_icon(icons::icon_for(cat), px(16.), theme::kind_color(cat, pal.dark), is_dir),
-                            }, px(16.), cat, pal.dark, is_dir && cx.global::<crate::settings::Settings>().folder_icon_background))
+                            })
                             .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(crate::rtl::display_text(&shown_name(e, ext))))
                             .when(is_dir, |d| d.child(Icon::new(L::ChevronRight).size(px(12.)).text_color(pal.text_tertiary)))
                             // the press is the row's: the list's background under the columns took it as a click on nothing and
@@ -14788,16 +14833,6 @@ mod rename_name_tests {
 /// The square another program's overlay picture is drawn in, at the bottom left of an icon drawn `size` wide.
 fn overlay_box(size: Pixels) -> Pixels {
     size.min(px(48.))
-}
-
-/// The "Folder icons background" setting: a folder's icon on a soft rounded tile (`theme::folder_icon_tile`); with the
-/// setting off, the icon stays bare. `on` is the setting and that the item is a folder.
-fn folder_tile(icon: AnyElement, box_px: Pixels, cat: Category, dark: bool, on: bool) -> AnyElement {
-    if on {
-        theme::folder_icon_tile(icon, box_px, theme::kind_color(cat, dark))
-    } else {
-        icon
-    }
 }
 
 /// `icon` with the marks drawn over it: another program's overlay (`overlay`, icon-sized with its mark in a corner, as Explorer draws

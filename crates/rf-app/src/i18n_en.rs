@@ -3655,8 +3655,10 @@ pub const EN: &[(&str, &str)] = &[
     ("Windows Dosya Gezgini'ne dön", "Return to Windows File Explorer"),
     ("Dusty files'ı tamamen kapatır ve Windows'un kendi Dosya Gezgini'ni açar. Açık sekmeleriniz kaydedilir.", "Closes Dusty files completely and opens Windows' own File Explorer. Your open tabs are saved."),
     ("Dusty files'ı kapat, Windows Dosya Gezgini'ni aç", "Close Dusty files and open Windows File Explorer"),
-    // Dusty files: the folder-icon background (macOS-like tiles behind folder icons)
-    ("Klasör simgelerinin arka planı", "Folder icons background"),
-    ("Klasör simgeleri macOS'taki gibi yumuşak, yuvarlatılmış bir zemin üzerinde durur: kenar çubuğu, listeler ve Ana Sayfa", "Folder icons sit on a soft rounded tile, as on macOS: in the sidebar, the lists and Home"),
+    // Dusty files: folder patterns (a picture of the user's own as a folder icon's fill)
+    ("Klasör deseni seç…", "Choose folder pattern…"),
+    ("Klasör desenini kaldır", "Remove folder pattern"),
+    ("Klasör deseni", "Folder pattern"),
+    ("Klasörün simgesi seçtiğiniz resimle dolar; klasörün biçimi ve rengi aynı kalır", "The folder's icon is filled with the picture you pick; the folder's shape and colour stay the same"),
 ];
 

@@ -873,6 +873,17 @@ impl FolderView {
         if mp.tags && !in_archive {
             v.push(Item::sub(t!("Etiketler"), icon(L::Tag), tag_items(me, items, cx)));
         }
+        // Dusty files: a picture of the user's own as the folder icon's fill ("folder pattern")
+        if single_dir && !in_archive {
+            let folder = items[0].clone();
+            let has = cx.global::<crate::settings::Settings>().folder_patterns.iter().any(|(p, _)| p == &folder);
+            let f1 = folder.clone();
+            v.push(Item::action(t!("Klasör deseni seç…"), icon(L::Image), act(me, move |v, w, cx| v.choose_folder_pattern(f1.clone(), w, cx))));
+            if has {
+                let f2 = folder.clone();
+                v.push(Item::action(t!("Klasör desenini kaldır"), icon(L::Eraser), act(me, move |v, _, cx| v.clear_folder_pattern(f2.clone(), cx))));
+            }
+        }
         if mp.select {
             v.push(Item::sub(t!("Seç"), icon(L::SquareCheck), select_items(me, true, self.is_compared(), cx)));
         }
