@@ -9905,49 +9905,8 @@ impl Workspace {
                 h_flex()
                     .gap_3()
                     .items_center()
-                    .children(git.map(|g| {
-                        // Files-style git controls: ↑↓ (sync menu) and the branch (branch menu)
-                        let view = self.active_tab().downgrade();
-                        let (root, ahead, behind) = (g.root.clone(), g.ahead, g.behind);
-                        let pill = |id: &'static str| {
-                            h_flex()
-                                .id(id)
-                                .h(px(22.))
-                                .px_2()
-                                .gap_1()
-                                .items_center()
-                                .rounded(theme::RADIUS_SM)
-                                .hover(|s| s.bg(p.hover).text_color(p.text))
-                                .active(|s| s.bg(p.pressed))
-                        };
-                        let (v1, r1) = (view.clone(), root.clone());
-                        let changes = (!g.is_clean()).then(|| {
-                            div().text_color(p.text_tertiary).child(format!("{} {}", g.files.len(), t!("değişiklik")))
-                        });
-                        h_flex()
-                            .gap_1()
-                            .items_center()
-                            .children(changes)
-                            .child(
-                                pill("git-sync")
-                                    .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Çek / Gönder / Eşitle")).build(w, cx))
-                                    .child(Icon::new(L::ArrowDownUp).size(px(12.)))
-                                    .child(format!("{behind} / {ahead}"))
-                                    .on_click(move |ev: &ClickEvent, window, cx| {
-                                        crate::git_ui::sync_menu(v1.clone(), r1.clone(), ahead, behind, ev.position(), window, cx)
-                                    }),
-                            )
-                            .child(
-                                pill("git-branch")
-                                    .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Dallar")).build(w, cx))
-                                    .child(Icon::new(L::GitBranch).size(px(12.)))
-                                    .child(g.branch.clone())
-                                    .on_click(move |ev: &ClickEvent, window, cx| {
-                                        crate::git_ui::branch_menu(view.clone(), root.clone(), ev.position(), window, cx)
-                                    }),
-                            )
-                    }))
-                    .children(ide_button)
+                    // fork: the git status pills (sync ↑↓ / branch) and the "Open in editor"
+                    // button are removed — the status bar stays Windows-Explorer-clean.
                     // a downloaded update: one click restarts into it
                     .children(matches!(crate::installer::state(), crate::installer::State::Ready(_)).then(|| {
                         h_flex()
