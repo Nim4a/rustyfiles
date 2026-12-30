@@ -93,36 +93,53 @@ fn hex(c: Hsla) -> String {
     format!("#{:02x}{:02x}{:02x}", to(r.r), to(r.g), to(r.b))
 }
 
-/// The folder outline filled with `image` at `px` square.
+/// The folder outline filled with `image` at `px` square: the picture is masked by the folder's own silhouette (rendered
+/// once from the Lucide path) and the folder's outline is drawn over it in `stroke`.
 fn build(image: &Path, px: u32, stroke: &str) -> Option<Arc<RenderImage>> {
-    // a picture made small first: the SVG carries it as a data URI, and a wallpaper-sized one would stall the UI thread
-    let mut art = image::open(image).ok()?;
-    let side = (px * 2).min(512);
-    art = art.resize_to_fill(side, side, image::imageops::FilterType::Triangle);
-    let mut png: Vec<u8> = Vec::new();
-    art.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
-    let svg = format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 24 24\">\
-<defs><clipPath id=\"f\"><path d=\"{FOLDER_D}\"/></clipPath></defs>\
-<image href=\"data:image/png;base64,{}\" x=\"0\" y=\"0\" width=\"24\" height=\"24\" preserveAspectRatio=\"xMidYMid slice\" clip-path=\"url(#f)\"/>\
-<path d=\"{FOLDER_D}\" fill=\"none\" stroke=\"{stroke}\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>\
-</svg>",
-        base64(&png)
-    );
-    crate::icon_theme::raster_svg_bytes(svg.as_bytes(), px)
+    // a picture made small first: a wallpaper-sized one would take long to scale for a 16 px row
+    let art = image::open(image).ok()?;
+    let art = art.resize_to_fill(px, px, image::imageops::FilterType::Triangle);
+    let (mask, _) = raster(&format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"{FOLDER_D}\" fill=\"#000\"/></svg>"), px)?;
+    let (outline, _) = raster(
+        &format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"{FOLDER_D}\" fill=\"none\" stroke=\"{stroke}\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg>"
+        ),
+        px,
+    )?;
+    let n = (px * px) as usize;
+    if mask.len() < n * 4 || outline.len() < n * 4 {
+        return None;
+    }
+    let mut out = vec![0u8; n * 4];
+    for i in 0..n {
+        let (x, y) = ((i as u32) % px, (i as u32) / px);
+        let a = art.get_pixel(x, y).0;
+        // the picture under the folder's silhouette (premultiplied)
+        let m = mask[i * 4 + 3] as f32 / 255.;
+        let (br, bg, bb) = (a[0] as f32 * m, a[1] as f32 * m, a[2] as f32 * m);
+        let ba = a[3] as f32 * m;
+        // the outline over it (tiny-skia's pixels are premultiplied too)
+        let (or, og, ob, oa) = (outline[i * 4] as f32, outline[i * 4 + 1] as f32, outline[i * 4 + 2] as f32, outline[i * 4 + 3] as f32);
+        let inv = 1. - oa / 255.;
+        let (r, g, b) = (or + br * inv, og + bg * inv, ob + bb * inv);
+        let al = (oa + ba * inv).min(255.);
+        let px_out = if al > 0. { (255. / al) } else { 0. };
+        out[i * 4] = (r * px_out).min(255.) as u8;
+        out[i * 4 + 1] = (g * px_out).min(255.) as u8;
+        out[i * 4 + 2] = (b * px_out).min(255.) as u8;
+        out[i * 4 + 3] = al as u8;
+    }
+    let mut buf = image::RgbaImage::from_raw(px, px, out)?;
+    crate::icon_theme::to_bgra(buf.as_mut());
+    Some(Arc::new(RenderImage::new(vec![image::Frame::new(buf)])))
 }
 
-/// Base64 of `bytes` (the standard alphabet with padding: what a data URI takes).
-fn base64(bytes: &[u8]) -> String {
-    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let (b0, b1, b2) = (chunk[0] as u32, *chunk.get(1).unwrap_or(&0) as u32, *chunk.get(2).unwrap_or(&0) as u32);
-        let n = (b0 << 16) | (b1 << 8) | b2;
-        out.push(T[((n >> 18) & 63) as usize] as char);
-        out.push(T[((n >> 12) & 63) as usize] as char);
-        out.push(if chunk.len() > 1 { T[((n >> 6) & 63) as usize] as char } else { '=' });
-        out.push(if chunk.len() > 2 { T[(n & 63) as usize] as char } else { '=' });
-    }
-    out
+/// Rasterizes `svg` to a `px` square; the bytes are tiny-skia's premultiplied RGBA.
+fn raster(svg: &str, px: u32) -> Option<(Vec<u8>, u32)> {
+    use resvg::{tiny_skia, usvg};
+    let tree = usvg::Tree::from_data(svg.as_bytes(), &usvg::Options::default()).ok()?;
+    let scale = px as f32 / tree.size().width().max(tree.size().height()).max(1.);
+    let mut pix = tiny_skia::Pixmap::new(px, px)?;
+    resvg::render(&tree, tiny_skia::Transform::from_scale(scale, scale), &mut pix.as_mut());
+    Some((pix.take(), px))
 }
