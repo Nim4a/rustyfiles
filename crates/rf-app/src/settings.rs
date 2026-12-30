@@ -67,7 +67,7 @@ impl SettingsExt for Settings {
         HOME_RECENT_OWN_MENU.store(self.menu.home_recent_own_menu, Ordering::Relaxed);
         WINDOWS_PLACEHOLDER_ICONS.store(self.windows_placeholder_icons.as_u8(), Ordering::Relaxed);
         SOLID_CLEARTYPE.store(self.solid_cleartype, Ordering::Relaxed);
-        EXPLORER_METRICS.store(self.windows_file_explorer_theme && self.explorer_metrics, Ordering::Relaxed);
+        EXPLORER_METRICS.store((self.windows_file_explorer_theme || self.macos_finder_theme) && self.explorer_metrics, Ordering::Relaxed);
         COMPACT_MENUS.store(self.windows_file_explorer_theme && self.compact_menus, Ordering::Relaxed);
         self.apply_text_size();
         COMMAND_BAR_HEIGHT.store(self.command_bar_height, Ordering::Relaxed);
@@ -89,6 +89,7 @@ impl SettingsExt for Settings {
         rf_win::glass::set_freeze_when_behind(self.hg_freeze_behind);
         gpui_platform_windows::SMOOTH_SCROLL.store(self.smooth_scroll, Ordering::Relaxed);
         WINDOWS_FILE_EXPLORER_THEME.store(self.windows_file_explorer_theme, Ordering::Relaxed);
+        MACOS_FINDER_THEME.store(self.macos_finder_theme, Ordering::Relaxed);
         SHORTCUT_ARROWS_HIDDEN.store(self.hide_shortcut_arrows, Ordering::Relaxed);
         COMPACT_WINDOW.store(self.compact_window, Ordering::Relaxed);
         COMPACT_ITEMS.store(self.compact_items, Ordering::Relaxed);
@@ -226,7 +227,7 @@ pub fn apply_component_theme(cx: &mut App) {
     // A theme overrides the chosen family only while it is active and the family is available.
     let explorer_font = {
         let s = cx.global::<Settings>();
-        s.windows_file_explorer_theme && s.explorer_metrics
+        (s.windows_file_explorer_theme || s.macos_finder_theme) && s.explorer_metrics
     };
     crate::themes::prepare_font(cx);
     if let Some(f) = crate::themes::font().or_else(|| cx.global::<Settings>().font.clone()) {
@@ -265,10 +266,19 @@ pub fn prewarm_icon_pack(cx: &mut App) {
 pub fn update(cx: &mut App, f: impl FnOnce(&mut Settings)) {
     let old = cx.global::<Settings>().clone();
     let explorer_theme_before = old.windows_file_explorer_theme;
-    cx.update_global::<Settings, _>(|s, _| f(s));
+    cx.update_global::<Settings, _>(|s, _| {
+        f(s);
+        // the two file-manager looks are mutually exclusive: the selector sets one, this keeps any direct toggle honest
+        if s.macos_finder_theme {
+            s.windows_file_explorer_theme = false;
+        } else if s.windows_file_explorer_theme {
+            s.macos_finder_theme = false;
+        }
+    });
     let s = cx.global::<Settings>().clone();
     // (DirectLook reads both from the file: the explorer theme, and background/tray settings for whether it shows its own tray icon)
     let directlook_reload = s.windows_file_explorer_theme != explorer_theme_before
+        || s.macos_finder_theme != old.macos_finder_theme
         || s.run_in_background != old.run_in_background
         || s.hide_tray_icon != old.hide_tray_icon;
     // the dialog DLL reads its per-app list from a file of its own (issue 371)

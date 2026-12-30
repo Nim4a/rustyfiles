@@ -7250,7 +7250,8 @@ impl Workspace {
     fn render_toolbar(&mut self, available_width: f32, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let popups_open = self.popups_open(cx);
         let explorer_look = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
-        let has_settings_button = cx.global::<crate::settings::Settings>().toolbar_extra.iter().any(|k| k == "settings");
+        let macos_look = cx.global::<crate::settings::Settings>().macos_finder_theme;
+        let has_settings_button = cx.global::<crate::settings::Settings>().toolbar_extra.iter().any(|k| k == "settings") || macos_look;
         let chrome = toolbar_chrome(available_width, explorer_look, has_settings_button);
         let tab = self.active_tab().read(cx);
         let can_back = tab.can_back(cx);
@@ -7407,12 +7408,12 @@ impl Workspace {
                 }))
             })
             // (no command-palette button inside the address box in the Explorer look; Ctrl+Shift+P still opens it)
-            .when(!chrome.compact && !explorer_look, |d| {
+            .when(!chrome.compact && !explorer_look && !macos_look, |d| {
                 d.child(mode_btn("omni-cmd", L::SquareChevronRight, self.palette.is_some(), "Komut paleti  (Ctrl+Shift+P)", cx, |this, window, cx| {
                     this.toggle_command_palette(window, cx)
                 }))
             })
-            .when((!chrome.compact || !searching) && !(explorer_look && !searching && !chrome.compact), |d| {
+            .when((!chrome.compact || !searching) && !((explorer_look || macos_look) && !searching && !chrome.compact), |d| {
                 d.child(mode_btn("omni-search", L::Search, searching, "Ara  (Ctrl+F)", cx, |this, window, cx| this.enter_search(window, cx)))
             })
             .on_click(cx.listener(|this, _, window, cx| {
@@ -7423,7 +7424,7 @@ impl Workspace {
 
         let nav_px = chrome.nav_button_px;
         // (Explorer's address row ends with the search box; the status button stands there only while a transfer runs or needs attention)
-        let status_btn_shown = !explorer_look || {
+        let status_btn_shown = (!explorer_look && !macos_look) || {
             let o = self.ops.read(cx);
             o.running() > 0 || o.unseen_failure() || o.open || matches!(crate::installer::state(), crate::installer::State::Ready(_))
         };
@@ -7431,7 +7432,7 @@ impl Workspace {
             .w_full()
             .min_w_0()
             .h(px(theme::address_row_h(explorer_look)))
-            .when(explorer_look, |d| d.bg(p.address_bg))
+            .when(explorer_look || macos_look, |d| d.bg(p.address_bg))
             .px(px(chrome.pad_x_px))
             .gap(px(chrome.gap_px))
             .items_center()
@@ -7449,9 +7450,13 @@ impl Workspace {
             )
             .child(self.nav_button("up", L::ArrowUp, nav_px, can_up, p, cx, |this, window, cx| this.nav_history(window, cx, |v, cx| v.up(cx))))
             .child(self.nav_button("refresh", L::RotateCw, nav_px, true, p, cx, |this, _, cx| this.with_tab(cx, |v, cx| v.refresh(cx))))
-            .child(omnibar)
+            .when(!macos_look || searching, |d| d.child(omnibar))
+            // (Finder has no breadcrumb: the folder's name stands where the address box was, until a search takes its place)
+            .when(macos_look && !searching, |d| {
+                d.child(div().flex_1().min_w_0().flex().items_center().px_2().font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(crate::i18n::td(&loc.title()).to_string()))
+            })
             // (Explorer keeps a search box of its own beside the address box, as Win11 does; a press starts the search in the omnibar)
-            .when(explorer_look && !searching && !chrome.compact, |d| {
+            .when((explorer_look || macos_look) && !searching && !chrome.compact, |d| {
                 let hint = match &loc {
                     Location::Path(p) => p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.to_string_lossy().into_owned()),
                     _ => crate::i18n::td(&loc.title()).to_string(),
@@ -7469,10 +7474,10 @@ impl Workspace {
                         .items_center()
                         .gap_1()
                         .px_2()
-                        .rounded(px(4.))
-                        .bg(p.address_bar_fill())
+                        .rounded(px(if macos_look { 6. } else { 4. }))
+                        .bg(if macos_look { gpui_kit::rgb(0xE8E8E8).into() } else { p.address_bar_fill() })
                         .border_1()
-                        .border_color(p.border)
+                        .border_color(if macos_look { gpui_kit::rgb(0xD8D8D8).into() } else { p.border })
                         .text_sm()
                         .text_color(p.text_tertiary)
                         .hover(|s| s.bg(p.hover))
@@ -7571,6 +7576,7 @@ impl Workspace {
         let ferry_sel = has_sel && in_folder && !in_shell && !tab.location().path().is_some_and(crate::archive_view::is_browsable_path_by_name);
         let preview_open = self.preview_open && !self.preview_no_room;
         let windows_theme = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
+        let macos_theme = cx.global::<crate::settings::Settings>().macos_finder_theme;
         let command_width = if windows_theme && self.viewport_w >= 1200. { px(46.) } else { px(36.) };
         let sort_label = (windows_theme && self.viewport_w >= 1200.).then(|| crate::i18n::tx("Sırala", "Sort"));
         let view_label = (windows_theme && self.viewport_w >= 1200.).then(|| crate::i18n::tx("Görünüm", "View"));
@@ -7592,7 +7598,7 @@ impl Workspace {
         };
         // how each button is shown (picture, word or both: issue 374)
         let looks = cx.global::<crate::settings::Settings>().toolbar_look.clone();
-        let look = |name: &str| crate::toolbar_layout::look_of(&looks, name);
+        let look = |name: &str| if macos_theme { crate::toolbar_layout::Look::Icon } else { crate::toolbar_layout::look_of(&looks, name) };
 
         // (the pictures in the accent colour, as Files has them: issue 413)
         let accent_icons = cx.global::<crate::settings::Settings>().toolbar_accent_icons;
@@ -8934,6 +8940,7 @@ impl Workspace {
         let places_loaded = places.loaded;
         let rail = self.sidebar_rail;
         let explorer_look = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
+        let macos_look = cx.global::<crate::settings::Settings>().macos_finder_theme;
         // the compact sidebar (Settings > Appearance) also closes up the room under a section's divider and above its heading: the
         // heading's small grey text reads as farther off than it is, so the line keeps no room of its own under it
         let (compact, medium, extra_compact) = {
@@ -9055,8 +9062,9 @@ impl Workspace {
         // files are dragged. (That row first stood under the pins and pushed everything below it down, issue 301; then the header said
         // it itself.)
         // (Explorer has no heading to fold the pins under, so in that look they always stand open)
-        let pins_folded = if explorer_look { false } else { folded("pinned") };
-        let pin_header = self.sidebar_fold(header(t!("Sabitlenenler")), t!("Sabitlenenler"), "pinned", pins_folded, rail, p, cx);
+        let pins_folded = if explorer_look || macos_look { false } else { folded("pinned") };
+        let pin_label = if macos_look { t!("Favoriler") } else { t!("Sabitlenenler") };
+        let pin_header = self.sidebar_fold(header(pin_label), pin_label, "pinned", pins_folded, rail, p, cx);
         // (folded, there are no pins on screen: a folder dropped on the heading lights it up and is pinned at the end, as with none
         // pinned, and an open pinned folder is the tree's to show)
         let pinned = if pins_folded { Vec::new() } else { pinned };
@@ -9289,7 +9297,7 @@ impl Workspace {
         let is_net = |d: &rf_win::drives::Drive| net_apart && d.kind == rf_win::drives::DriveKind::Network;
         if drives.iter().any(|d| !is_net(d)) || !drive_places.is_empty() || !stopped.is_empty() {
             // (Explorer names the drives' root "This PC")
-            let drives_title = if explorer_look { t!("Bu bilgisayar") } else { t!("Sürücüler") };
+            let drives_title = if explorer_look { t!("Bu bilgisayar") } else if macos_look { t!("Konumlar") } else { t!("Sürücüler") };
             col = col.child(self.sidebar_fold(header(drives_title), drives_title, "drives", drives_folded, rail, p, cx));
         }
         // (a folded section's rows are not made at all; the network drives listed under Network go with that section, not this one)
@@ -9546,7 +9554,7 @@ impl Workspace {
         // at the top of the sidebar for the first 90 ms of a cold start and then jumped down (seen frame by frame:
         // a red and blue flash when a folder is opened with the app closed). They wait for the places.
         // (no Tags section in the Explorer look: Win11's navigation pane has none)
-        let tag_defs = if shown("tags") && places_loaded && !explorer_look { cx.global::<crate::tags::Tags>().0.defs.clone() } else { Vec::new() };
+        let tag_defs = if shown("tags") && places_loaded && !explorer_look && !macos_look { cx.global::<crate::tags::Tags>().0.defs.clone() } else { Vec::new() };
         if !tag_defs.is_empty() {
             col = col.child(self.sidebar_fold(header(t!("Etiketler")), t!("Etiketler"), "tags", folded("tags"), rail, p, cx));
         }
@@ -9633,7 +9641,7 @@ impl Workspace {
         v_flex()
             .w(px(if self.sidebar_rail { RAIL_W } else { self.sidebar_w }))
             .h_full()
-            .when(explorer_look, |d| d.bg(p.sidebar_bg))
+            .when(explorer_look || macos_look, |d| d.bg(p.sidebar_bg))
             .child(
                 v_flex()
                     .relative()
@@ -9716,7 +9724,7 @@ impl Workspace {
             // of the track's right edge and left a notch in the corner, issue 229)
             // HyperDownload and the Recycle Bin at the bottom, under a line, with the same insets as Settings below them
             // (Explorer's navigation pane ends at Network: no Recycle Bin or Settings rows at the bottom; Settings lives in the … menu)
-            .when(!bottom.is_empty() && !explorer_look, |d| {
+            .when(!bottom.is_empty() && !explorer_look && !macos_look, |d| {
                 d.child(div().when(!explorer_look, |d| d.mx_2()).h(px(1.)).when(explorer_look, |d| d.flex_shrink_0()).bg(p.divider))
                     .child(
                         v_flex()
@@ -11798,7 +11806,7 @@ impl Render for Workspace {
         });
         // Taskbar title follows the active folder. With a plain hyphen, as Windows' own titles have ("Downloads - File Explorer");
         // the em dash was the odd one out on the taskbar and in Alt+Tab (discussion 861).
-        let title = format!("{} - rustyfiles", self.active_tab().read(cx).title(cx));
+        let title = format!("{} - Dusty files", self.active_tab().read(cx).title(cx));
         if title != self.last_title {
             window.set_window_title(&title);
             self.last_title = title;

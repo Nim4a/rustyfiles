@@ -3766,9 +3766,22 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         (ag(AppearanceGroup::Window), card(
             p,
             L::Folder,
-            t!("Windows Dosya Gezgini görünümü"),
-            None,
-            sw("windows-file-explorer-theme", p, s.windows_file_explorer_theme, |s, v| s.windows_file_explorer_theme = v),
+            t!("Dosya yöneticisi görünümü"),
+            Some(t!("Varsayılan, Windows Dosya Gezgini ya da macOS Finder görünümü")),
+            dropdown(
+                "look-selector",
+                p,
+                if s.macos_finder_theme { 2u8 } else if s.windows_file_explorer_theme { 1u8 } else { 0u8 },
+                vec![
+                    (0u8, t!("Varsayılan").to_string()),
+                    (1u8, t!("Windows Dosya Gezgini").to_string()),
+                    (2u8, t!("macOS Finder").to_string()),
+                ],
+                |s, v| {
+                    s.windows_file_explorer_theme = v == 1;
+                    s.macos_finder_theme = v == 2;
+                },
+            ),
         )),
         (ag(AppearanceGroup::Window), card(
             p,

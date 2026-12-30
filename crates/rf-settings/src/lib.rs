@@ -1548,6 +1548,10 @@ pub struct Settings {
     pub folder_animations: FolderAnimPref,
     /// Extend the Windows File Explorer look to the navigation, toolbar, and file-list appearance.
     pub windows_file_explorer_theme: bool,
+    /// The macOS Finder look: a light unified toolbar, a grey Favorites/Locations sidebar and a system-blue accent. Mutually
+    /// exclusive with the Windows File Explorer look (the Settings selector sets exactly one of them).
+    #[serde(default)]
+    pub macos_finder_theme: bool,
     pub menu_material: MenuMaterial,
     /// "Compact window": the tab row, the address bar and the command bar are thinner and the content card has no margin or round
     /// corners at its right and bottom; icons and text keep their size (a Discord request, 2026-11-22: room on small laptop screens).
@@ -2572,6 +2576,7 @@ impl Default for Settings {
             // This fork ships the Windows File Explorer look on by default: it is the fork's reason to exist, so a fresh
             // install opens as Explorer, not as the upstream look (the switch in Settings still turns it off).
             windows_file_explorer_theme: true,
+            macos_finder_theme: false,
             menu_material: MenuMaterial::default(),
             compact_window: false,
             // Explorer's own measures come with the look: 12 px Segoe UI, 28 px Details rows, 32 px sidebar rows.
@@ -2904,6 +2909,7 @@ pub const HG_DEFAULT: [u8; 5] = [52, 50, 67, 62, 50];
 
 pub static THEME: AtomicU8 = AtomicU8::new(0);
 pub static WINDOWS_FILE_EXPLORER_THEME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub static MACOS_FINDER_THEME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// `hide_shortcut_arrows`, read where an icon is drawn (folders and the desktop) without a `Settings` global at hand.
 pub static SHORTCUT_ARROWS_HIDDEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -3121,6 +3127,10 @@ pub fn compact_items() -> bool {
 
 pub fn windows_file_explorer_theme() -> bool {
     WINDOWS_FILE_EXPLORER_THEME.load(Ordering::Relaxed)
+}
+
+pub fn macos_finder_theme() -> bool {
+    MACOS_FINDER_THEME.load(Ordering::Relaxed)
 }
 
 /// Effective light/dark appearance without needing an `App`. Kept in an atomic: rows ask for it on every frame,

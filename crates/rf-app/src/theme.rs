@@ -293,6 +293,9 @@ impl Palette {
             let material = light_explorer_uses_material();
             apply_explorer_light(&mut p, window.is_window_active(), material);
         }
+        if crate::settings::macos_finder_theme() && !p.dark {
+            apply_macos_finder(&mut p, window.is_window_active());
+        }
         if crate::settings::solid_backdrop() {
             // "Solid" material: Windows 11's plain window color instead of Mica. The Black theme stays pure black:
             // its bars and rail are clear, so a grey window ground showed through them as a tinted band (issue 2768)
@@ -399,6 +402,36 @@ fn apply_explorer_light(p: &mut Palette, window_active: bool, material: bool) {
     p.address_bg = hex(0xF0F5F9);
     p.toolbar_bg = hex(0xFCFDFF);
     p.tab_active = if window_active { hex(0xF0F5F9) } else { hex(0xF8F8F8) };
+}
+
+/// The macOS Finder look (light): a unified light-grey toolbar and titlebar, a grey vibrancy sidebar, white content, the system
+/// blue accent and a soft blue selection. Opaque window ground — macOS has no Mica.
+fn apply_macos_finder(p: &mut Palette, window_active: bool) {
+    if p.dark {
+        return;
+    }
+    p.titlebar_bg = if window_active { hex(0xF6F6F6) } else { hex(0xFAFAFA) };
+    p.sidebar_bg = hex(0xF0F0F0);
+    p.content_bg = hex(0xFFFFFF);
+    p.address_bg = hex(0xF6F6F6);
+    p.toolbar_bg = hex(0xF6F6F6);
+    p.tab_active = hex(0xFFFFFF);
+    p.card_bg = hex(0xFFFFFF);
+    p.tile_bg = hex(0xF5F5F7);
+    p.tile_hover = hex(0xECECEE);
+    p.border = hex(0xE0E0E0);
+    p.divider = hex(0xD8D8D8);
+    p.text = hex(0x1D1D1F);
+    p.text_secondary = hex(0x6E6E73);
+    p.text_tertiary = hex(0x86868B);
+    p.accent = hex(0x007AFF);
+    p.accent_text = hex(0xFFFFFF);
+    p.selection = hex(0xD6E8F8);
+    p.selection_border = hex(0x007AFF);
+    p.hover = hexa(0x000000, 0.04);
+    p.pressed = hexa(0x000000, 0.08);
+    p.danger = hex(0xFF3B30);
+    p.window_bg = hex(0xF6F6F6);
 }
 
 /// The material a window asks Windows for: the wanted one where Windows has materials, none where it has not (`rf_win::osver`,

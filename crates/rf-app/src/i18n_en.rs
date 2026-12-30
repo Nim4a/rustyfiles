@@ -3642,5 +3642,14 @@ pub const EN: &[(&str, &str)] = &[
     ("Başlat panelinin ya da Dock menüsünün güç menüsünde Yeniden başlat ya da Kapat seçilince onay adımı atlanır", "Skip the confirmation step when choosing Restart or Shut down in the power menu of the Start panel or Dock menu"),
     // Opt-in right-to-left languages (issue 2481, discussion 4246)
     ("Sağdan sola yerleşim yeni: bazı yerler henüz soldan sağa okunabilir.", "The right-to-left layout is new: some places may still read left to right."),
+    // Dusty files: the file-manager look selector and the macOS Finder sidebar
+    ("Dosya yöneticisi görünümü", "File manager look"),
+    ("Varsayılan, Windows Dosya Gezgini ya da macOS Finder görünümü", "The default, Windows File Explorer or macOS Finder look"),
+    ("Varsayılan", "Default"),
+    ("Windows Dosya Gezgini", "Windows File Explorer"),
+    ("macOS Finder", "macOS Finder"),
+    ("Favoriler", "Favorites"),
+    ("Konumlar", "Locations"),
+    ("Dusty files'ı aç", "Open Dusty files"),
 ];
 

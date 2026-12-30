@@ -9990,7 +9990,7 @@ impl FolderView {
                 }
             });
             // (Explorer leaves the folder size blank until measured, as Win11 does: no "Calculate size" link in the column)
-            let calc_link = dir_path.filter(|_| dir_size.is_none() && !cx.global::<crate::settings::Settings>().windows_file_explorer_theme);
+            let calc_link = dir_path.filter(|_| dir_size.is_none() && !cx.global::<crate::settings::Settings>().windows_file_explorer_theme && !cx.global::<crate::settings::Settings>().macos_finder_theme);
             let e = &self.entries[ei as usize];
             let selected = self.selected.contains(&ei);
             let heat = heat_now.and_then(|now| entry_heat(e, now, p.dark));
