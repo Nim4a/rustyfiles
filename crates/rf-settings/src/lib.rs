@@ -2429,7 +2429,8 @@ impl Default for Settings {
             default_row_size: 1,
             default_grid_size: 2,
             show_hidden: false,
-            preview_open: true,
+            // (fork: Explorer opens with no preview pane; Alt+P or the command bar button brings it up)
+            preview_open: false,
             picker_preview_open: true,
             picker_sidebar_rail: true,
             picker_see_through: false,

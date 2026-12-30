@@ -7353,7 +7353,8 @@ impl Workspace {
             .pr_1()
             .gap_1()
             .items_center()
-            .when(explorer_look, |d| d.rounded(theme::RADIUS))
+            // (Explorer's address box is a 4 px rounded rectangle, not the app's own pill)
+            .when(explorer_look, |d| d.rounded(px(4.)))
             .when(!explorer_look, |d| d.rounded_full())
             .bg({
                 let base = p.address_bar_fill();
@@ -9015,19 +9016,20 @@ impl Workspace {
         // line shows where a dropped folder goes (`pin_insert`), so the header no longer turns into a "drop here to pin" row while
         // files are dragged. (That row first stood under the pins and pushed everything below it down, issue 301; then the header said
         // it itself.)
-        let pins_folded = folded("pinned");
+        // (Explorer has no heading to fold the pins under, so in that look they always stand open)
+        let pins_folded = if explorer_look { false } else { folded("pinned") };
         let pin_header = self.sidebar_fold(header(t!("Sabitlenenler")), t!("Sabitlenenler"), "pinned", pins_folded, rail, p, cx);
         // (folded, there are no pins on screen: a folder dropped on the heading lights it up and is pinned at the end, as with none
         // pinned, and an open pinned folder is the tree's to show)
         let pinned = if pins_folded { Vec::new() } else { pinned };
         let first_pin = pinned.first().map(|f| f.path.clone());
         let none_pinned = first_pin.is_none();
+        // (Explorer shows the pinned folders with no heading; the empty strip still catches a folder dropped to pin it. On the rail the
+        // heading is a bare divider, so it stays)
+        let pin_wrap = div().id("sb-pin-header").flex_shrink_0().rounded(theme::RADIUS_SM);
+        let pin_wrap = if explorer_look && !rail { pin_wrap.h(px(if none_pinned { 8. } else { 0. })) } else { pin_wrap.child(pin_header) };
         head = head.child(
-            div()
-                .id("sb-pin-header")
-                .flex_shrink_0()
-                .rounded(theme::RADIUS_SM)
-                .child(pin_header)
+            pin_wrap
                 // with pins, a line over the first one says where the folders go; with none, the heading itself lights up
                 .drag_over::<ExternalPaths>(move |s, _, _, _| if none_pinned { s.bg(drop_bg) } else { s })
                 .on_drag_move::<ExternalPaths>(cx.listener(move |this, ev: &DragMoveEvent<ExternalPaths>, _, cx| {
@@ -9248,7 +9250,9 @@ impl Workspace {
         let net_apart = shown("network") && cx.global::<crate::settings::Settings>().sidebar_network_drives_apart;
         let is_net = |d: &rf_win::drives::Drive| net_apart && d.kind == rf_win::drives::DriveKind::Network;
         if drives.iter().any(|d| !is_net(d)) || !drive_places.is_empty() || !stopped.is_empty() {
-            col = col.child(self.sidebar_fold(header(t!("Sürücüler")), t!("Sürücüler"), "drives", drives_folded, rail, p, cx));
+            // (Explorer names the drives' root "This PC")
+            let drives_title = if explorer_look { t!("Bu bilgisayar") } else { t!("Sürücüler") };
+            col = col.child(self.sidebar_fold(header(drives_title), drives_title, "drives", drives_folded, rail, p, cx));
         }
         // (a folded section's rows are not made at all; the network drives listed under Network go with that section, not this one)
         let net_folded = folded("network");
@@ -9672,7 +9676,8 @@ impl Workspace {
             // (the Explorer look: the line runs the sidebar's whole width, under the scrollbar's track too; inset, it stopped 8 px short
             // of the track's right edge and left a notch in the corner, issue 229)
             // HyperDownload and the Recycle Bin at the bottom, under a line, with the same insets as Settings below them
-            .when(!bottom.is_empty(), |d| {
+            // (Explorer's navigation pane ends at Network: no Recycle Bin or Settings rows at the bottom; Settings lives in the … menu)
+            .when(!bottom.is_empty() && !explorer_look, |d| {
                 d.child(div().when(!explorer_look, |d| d.mx_2()).h(px(1.)).when(explorer_look, |d| d.flex_shrink_0()).bg(p.divider))
                     .child(
                         v_flex()
@@ -9684,7 +9689,7 @@ impl Workspace {
                     )
             })
             // (not while Settings is the command bar's button: issue 295)
-            .when(!settings_on_bar, |d| {
+            .when(!settings_on_bar && !explorer_look, |d| {
                 d.child(div().when(!explorer_look, |d| d.mx_2()).h(px(1.)).when(explorer_look, |d| d.flex_shrink_0()).bg(p.divider))
                     // (in the Explorer look with the list's own insets, so that its row lines up with the places above it: 8 px in at
                     // the left, it stood 6 px right of them and ran past their right edge; on the rail, 2 px a side like the list there)
