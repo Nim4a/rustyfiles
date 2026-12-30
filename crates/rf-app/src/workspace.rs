@@ -7393,7 +7393,7 @@ impl Workspace {
             .child(div().flex_1().min_w_0().overflow_hidden().child(field))
             .children(suggestions)
             .children(chip)
-            .when(!chrome.compact, |d| d.child(div().w(px(1.)).h(px(18.)).mx_1().bg(p.divider)))
+            .when(!chrome.compact && !(explorer_look && !searching), |d| d.child(div().w(px(1.)).h(px(18.)).mx_1().bg(p.divider)))
             // (issue 736: while searching, the globe widens the scope to every indexed drive —
             // the scope a search on Home already has; the chip of a live everywhere-search is the same thing)
             .when(searching, |d| {
@@ -7406,7 +7406,8 @@ impl Workspace {
                     cx.notify();
                 }))
             })
-            .when(!chrome.compact, |d| {
+            // (no command-palette button inside the address box in the Explorer look; Ctrl+Shift+P still opens it)
+            .when(!chrome.compact && !explorer_look, |d| {
                 d.child(mode_btn("omni-cmd", L::SquareChevronRight, self.palette.is_some(), "Komut paleti  (Ctrl+Shift+P)", cx, |this, window, cx| {
                     this.toggle_command_palette(window, cx)
                 }))
@@ -7421,6 +7422,11 @@ impl Workspace {
             }));
 
         let nav_px = chrome.nav_button_px;
+        // (Explorer's address row ends with the search box; the status button stands there only while a transfer runs or needs attention)
+        let status_btn_shown = !explorer_look || {
+            let o = self.ops.read(cx);
+            o.running() > 0 || o.unseen_failure || o.open || matches!(crate::installer::state(), crate::installer::State::Ready(_))
+        };
         h_flex()
             .w_full()
             .min_w_0()
@@ -7476,7 +7482,7 @@ impl Workspace {
                         .on_click(cx.listener(|this, _, window, cx| this.enter_search(window, cx))),
                 )
             })
-            .child(crate::status_center::render_button(&self.ops, p, cx))
+            .when(status_btn_shown, |d| d.child(crate::status_center::render_button(&self.ops, p, cx)))
             // Settings as a button of its own (in place of the sidebar's row, when asked for): beside the Status Center, in the row
             // that every page has. On the command bar it was gone wherever the bar is not drawn (Home, the Recycle Bin, Settings
             // itself) and with the bar switched off, and the sidebar's row was gone too (issue 399).
