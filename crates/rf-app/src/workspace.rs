@@ -7411,7 +7411,7 @@ impl Workspace {
                     this.toggle_command_palette(window, cx)
                 }))
             })
-            .when(!chrome.compact || !searching, |d| {
+            .when((!chrome.compact || !searching) && !(explorer_look && !searching && !chrome.compact), |d| {
                 d.child(mode_btn("omni-search", L::Search, searching, "Ara  (Ctrl+F)", cx, |this, window, cx| this.enter_search(window, cx)))
             })
             .on_click(cx.listener(|this, _, window, cx| {
@@ -7444,6 +7444,38 @@ impl Workspace {
             .child(self.nav_button("up", L::ArrowUp, nav_px, can_up, p, cx, |this, window, cx| this.nav_history(window, cx, |v, cx| v.up(cx))))
             .child(self.nav_button("refresh", L::RotateCw, nav_px, true, p, cx, |this, _, cx| this.with_tab(cx, |v, cx| v.refresh(cx))))
             .child(omnibar)
+            // (Explorer keeps a search box of its own beside the address box, as Win11 does; a press starts the search in the omnibar)
+            .when(explorer_look && !searching && !chrome.compact, |d| {
+                let hint = match &loc {
+                    Location::Path(p) => p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.to_string_lossy().into_owned()),
+                    _ => crate::i18n::td(&loc.title()).to_string(),
+                };
+                let label = format!("{} {}", t!("Klasörde ara"), hint);
+                d.child(
+                    div()
+                        .id("explorer-search")
+                        .role(Role::Button)
+                        .aria_label(accessible_name(t!("Ara  (Ctrl+F)")))
+                        .flex_shrink_0()
+                        .w(px(220.))
+                        .h(px(40.))
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .px_2()
+                        .rounded(px(4.))
+                        .bg(p.address_bar_fill())
+                        .border_1()
+                        .border_color(p.border)
+                        .text_sm()
+                        .text_color(p.text_tertiary)
+                        .hover(|s| s.bg(p.hover))
+                        .child(Icon::new(L::Search).size(px(14.)).text_color(p.text_secondary))
+                        .child(div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(label))
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .on_click(cx.listener(|this, _, window, cx| this.enter_search(window, cx))),
+                )
+            })
             .child(crate::status_center::render_button(&self.ops, p, cx))
             // Settings as a button of its own (in place of the sidebar's row, when asked for): beside the Status Center, in the row
             // that every page has. On the command bar it was gone wherever the bar is not drawn (Home, the Recycle Bin, Settings
@@ -9507,7 +9539,8 @@ impl Workspace {
         // The tags are known at once, the pins and drives above them a moment later: drawn before those, the coloured tag rows stood
         // at the top of the sidebar for the first 90 ms of a cold start and then jumped down (seen frame by frame:
         // a red and blue flash when a folder is opened with the app closed). They wait for the places.
-        let tag_defs = if shown("tags") && places_loaded { cx.global::<crate::tags::Tags>().0.defs.clone() } else { Vec::new() };
+        // (no Tags section in the Explorer look: Win11's navigation pane has none)
+        let tag_defs = if shown("tags") && places_loaded && !explorer_look { cx.global::<crate::tags::Tags>().0.defs.clone() } else { Vec::new() };
         if !tag_defs.is_empty() {
             col = col.child(self.sidebar_fold(header(t!("Etiketler")), t!("Etiketler"), "tags", folded("tags"), rail, p, cx));
         }

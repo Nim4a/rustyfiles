@@ -51,6 +51,7 @@ pub const EN: &[(&str, &str)] = &[
     ("Her satıra bir klasör adı yazın.", "Type one folder name on each line."),
     ("Her satıra bir ad", "One name on each line"),
     ("Klasörler burada oluşturulur: {dir}", "The folders are made in: {dir}"),
+    ("Klasörde ara", "Search in"),
     ("Yeni metin belgesi", "New text document"),
     ("Yenile", "Refresh"),
     ("Geri", "Back"),
