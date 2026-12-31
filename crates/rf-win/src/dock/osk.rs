@@ -21,7 +21,7 @@ pub fn toggle() {
         if let Ok(hwnd) = FindWindowW(OSK_CLASS, PCWSTR::null())
             && !hwnd.is_invalid()
         {
-            let _ = PostMessageW(hwnd, WM_CLOSE, WPARAM(0), LPARAM(0));
+            let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
             return;
         }
         let _ = std::process::Command::new("osk.exe").spawn();
