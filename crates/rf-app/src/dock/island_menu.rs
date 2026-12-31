@@ -167,6 +167,7 @@ pub fn page_of(s: Status) -> Option<Page> {
         Status::Volume => Some(Page::Sound),
         Status::Battery => Some(Page::Power),
         Status::Security => Some(Page::Security),
+        Status::Keyboard => None,
         Status::Eject => None,
     }
 }
@@ -188,15 +189,19 @@ pub fn items(spot: Spot, right: bool, home: bool, offered: &[Status], tray: bool
     let mut v = Vec::new();
     match spot {
         Spot::Status(s) => {
-            if s == Status::Volume {
-                // (as Windows' own right click on its sound symbol, and as the network symbol's menu here: its settings
-                // page first, the volume mixer beside it, then to hide the symbol)
-                v.extend([Row::Page(Page::Sound), Row::Page(Page::VolumeMixer)].map(Item::Row));
-            } else if let Some(p) = page_of(s) {
-                v.push(Item::Row(Row::Page(p)));
+            // (the on-screen keyboard is not one of the settings' symbols: no page, no hiding, so its right click only carries
+            // what the caller puts under every own symbol's rows)
+            if s != Status::Keyboard {
+                if s == Status::Volume {
+                    // (as Windows' own right click on its sound symbol, and as the network symbol's menu here: its settings
+                    // page first, the volume mixer beside it, then to hide the symbol)
+                    v.extend([Row::Page(Page::Sound), Row::Page(Page::VolumeMixer)].map(Item::Row));
+                } else if let Some(p) = page_of(s) {
+                    v.push(Item::Row(Row::Page(p)));
+                }
+                // (the IME's mode is hidden with the input language: they go together)
+                v.push(Item::Row(Row::Hide(if s == Status::ImeMode { Status::Language } else { s })));
             }
-            // (the IME's mode is hidden with the input language: they go together)
-            v.push(Item::Row(Row::Hide(if s == Status::ImeMode { Status::Language } else { s })));
         }
         Spot::Clock => v.push(Item::Row(Row::Page(Page::DateTime))),
         Spot::Bell => v.push(Item::Row(Row::Page(Page::Notifications))),

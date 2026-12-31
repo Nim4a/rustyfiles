@@ -291,6 +291,11 @@ impl RightIsland {
             power: list.contains(&Status::Battery),
         };
         super::tray_feed::set_buttons_shown(buttons, list.contains(&Status::Security));
+        // the on-screen keyboard: Windows' taskbar has its keyboard button right after the input language, so the island draws
+        // it there too. It is not one of the settings' buttons (no row to order or hide it with): it is always there.
+        let after = list.iter().rposition(|s| matches!(s, Status::Language | Status::ImeMode)).map_or(list.len(), |i| i + 1);
+        let mut list = list;
+        list.insert(after, Status::Keyboard);
         list
     }
 
@@ -349,6 +354,11 @@ impl RightIsland {
 
     /// The left button went down on one of the island's own buttons: the pointer is looked at until it is up again.
     fn status_down(&mut self, which: Status, count: usize, cx: &mut Context<Self>) {
+        // (the on-screen keyboard button has no place in the settings' order to be dragged to: a press is its click)
+        if which == Status::Keyboard {
+            run_status(which, cx);
+            return;
+        }
         // (a second button pressed while one is held is ignored)
         if self.status_press.is_some() {
             return;
@@ -708,6 +718,8 @@ fn run_status(which: Status, cx: &mut App) {
         Status::Language | Status::ImeMode => {}
         Status::Volume => open_volume(cx),
         Status::Network | Status::Battery => open_controls(cx),
+        // (the on-screen keyboard: shown, or put away when it is up, as Windows' taskbar's keyboard button does)
+        Status::Keyboard => rf_win::dock::osk::toggle(),
     }
 }
 
@@ -1202,6 +1214,7 @@ impl Render for RightIsland {
                     // (nothing to type in: a cross drawn as the other symbols are, as Windows' taskbar draws its own, not the letter)
                     Status::ImeMode if self.ime_off() => icon_button("dock-ime-mode", L::X, pal, k).into_any_element(),
                     Status::ImeMode => lang_button("dock-ime-mode", &self.lang.ime, pal, k),
+                    Status::Keyboard => icon_button("dock-keyboard", L::Keyboard, pal, k).into_any_element(),
                     Status::Network => network_button(network_icon, pal, k),
                     Status::Volume => icon_button("dock-volume", volume_icon, pal, k).into_any_element(),
                     Status::Battery => battery_button(cx, pal, k),

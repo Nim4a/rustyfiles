@@ -21,6 +21,9 @@ pub enum Status {
     Security,
     /// The input language of the window in front: there only while the user has more than one keyboard layout.
     Language,
+    /// The on-screen keyboard (`rf_win::dock::osk`): Windows' taskbar shows its keyboard button right after the input language, and
+    /// so does the island.
+    Keyboard,
     Network,
     Volume,
     /// The battery (issue 149): there only on a machine that has one.
@@ -42,6 +45,7 @@ impl Status {
             Status::Eject => "eject",
             Status::Security => "security",
             Status::Language => "language",
+            Status::Keyboard => "keyboard",
             Status::Network => "network",
             Status::Volume => "volume",
             Status::Battery => "battery",

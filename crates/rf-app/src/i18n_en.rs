@@ -2973,6 +2973,7 @@ pub const EN: &[(&str, &str)] = &[
     ("Sağ adanın kendi simgelerinin sırası ve hangilerinin görüneceği. Listede üstte olan solda durur. Sırayı oklarla, satırı sürükleyerek ya da simgeyi Dock'un üzerinde sürükleyerek değiştirebilirsiniz. Güvenli kaldırma simgesi yalnızca çıkarılabilir bir sürücü takılıyken görünür.", "The order of the right island's own icons and which of them are shown. The one at the top of the list stands leftmost. Change the order with the arrows, by dragging a row, or by dragging the icon on the Dock itself. The safe removal icon appears only while a removable drive is connected."),
     ("Güvenli kaldırma", "Safe removal"),
     ("Giriş dili", "Input language"),
+    ("Ekran klavyesi", "On-screen keyboard"),
     ("Giriş dili simgesi yalnızca birden fazla giriş yöntemi (klavye düzeni ya da IME) varken görünür; IME ile yazarken IME'nin modu da yanında görünür.", "The input language is shown only while you have more than one input method (keyboard layout or IME); while you type with an IME, its mode is shown beside it."),
     ("Görevi sonlandır", "End task"),
     ("Simge üzerinde kaydırarak uygulamanın sesini ayarla", "Scroll over an icon to change the app's volume"),
