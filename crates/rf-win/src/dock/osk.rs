@@ -1,54 +1,43 @@
-//! The on-screen keyboard, toggled by the dock's own keyboard button, as Windows' taskbar's keyboard button does.
+//! The on-screen keyboard (`osk.exe`), toggled by the dock's own keyboard button, as Windows' taskbar's keyboard button toggles
+//! its own: a click brings the keyboard up, the next click puts it away.
 //!
-//! WHY THE TOUCH KEYBOARD FIRST: the button in Windows 11's taskbar opens the touch keyboard (the panel `TextInputHost` shows),
-//! through the hidden `ITipInvocation` COM class the shell itself makes (`{4CE576FA-83DC-4F88-951C-9D0782B4E376}`: one method,
-//! `Toggle(HWND)`); a click shows it, the next click puts it away. Where that class cannot be made (an install without the touch
-//! keyboard) the classic On-Screen Keyboard (`osk.exe`) is started instead, so the button never does nothing.
-//!
-//! The toggle is called on the island's own thread, which is the UI thread: no window has to be made, and the window the keys
-//! type into stays the one in front.
+//! WHY `osk.exe` AND NOT WINDOWS 11'S TOUCH KEYBOARD: the taskbar's keyboard button calls the shell's hidden `ITipInvocation`
+//! COM class (`{4CE576FA-83DC-4F88-951C-9D0782B4E376}`: one method, `Toggle(HWND)`). That class was tried on this desktop PC
+//! (2026-12-31): `Toggle` answered S_OK and showed nothing, because a PC without a touch screen has no touch keyboard to show —
+//! the same click on the taskbar there leaves no keyboard either. The classic On-Screen Keyboard is the one that opens, by its
+//! own main window (`OSKMainClass`): up closes it, not up starts it.
 
-use windows::core::{GUID, IUnknown, Interface};
-use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx};
+use windows::core::{PCWSTR, w};
+use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, PostMessageW, WM_CLOSE};
 
-/// The shell's own touch-keyboard invoker (`ITipInvocation`).
-const CLSID_TIP_INVOCATION: GUID = GUID::from_u128(0x4ce576fa_83dc_4f88_951c_9d0782b4e376);
+/// The On-Screen Keyboard's main window class.
+const OSK_CLASS: PCWSTR = w!("OSKMainClass");
 
-/// A click on the button: the on-screen keyboard comes up, or goes away when it is up.
+/// A click on the button: the keyboard comes up, or goes away when it is up.
 pub fn toggle() {
-    if !touch_keyboard() {
-        // (no touch keyboard here: the classic one, started as its own window)
+    unsafe {
+        // (its main window: `osk.exe` has one, and it is the same keyboard the screen's own shortcut opens)
+        if let Ok(hwnd) = FindWindowW(OSK_CLASS, PCWSTR::null())
+            && !hwnd.is_invalid()
+        {
+            let _ = PostMessageW(hwnd, WM_CLOSE, WPARAM(0), LPARAM(0));
+            return;
+        }
         let _ = std::process::Command::new("osk.exe").spawn();
     }
 }
 
-/// The touch keyboard's toggle through `ITipInvocation`. False when the class could not be made (or the call failed), so the
-/// caller falls back to `osk.exe`.
-///
-/// The interface's vtable is taken by hand (`IUnknown`'s three entries, then `Toggle`): its IDL has no type library in the
-/// `windows` crate to name it from, and a one-method COM class does not need one.
-fn touch_keyboard() -> bool {
-    unsafe {
-        // (the thread may already be initialised, in this or another mode: either way the call below is the one that matters)
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        let Ok(invoker) = CoCreateInstance::<_, IUnknown>(&CLSID_TIP_INVOCATION, None, CLSCTX_INPROC_SERVER) else { return false };
-        let this = invoker.as_raw();
-        let vtable = *(this as *const *const usize);
-        if vtable.is_null() {
-            return false;
-        }
-        // vtable[0..3] are QueryInterface, AddRef and Release; Toggle(HWND) is the first of its own
-        let toggle: extern "system" fn(*mut core::ffi::c_void, isize) -> i32 = core::mem::transmute(*vtable.add(3));
-        // (no owner window: the keyboard is the shell's own, placed by the shell as it does for the taskbar's button)
-        toggle(this, 0) >= 0
-    }
+/// Whether the keyboard is up now.
+pub fn is_up() -> bool {
+    unsafe { FindWindowW(OSK_CLASS, PCWSTR::null()).is_ok_and(|hwnd| !hwnd.is_invalid()) }
 }
 
 #[cfg(test)]
 mod tests {
     #[test]
-    fn the_class_id_is_the_touch_keyboards() {
-        // (a wrong id would make every click fall back to osk.exe, which is hard to notice by eye)
-        assert_eq!(super::CLSID_TIP_INVOCATION.to_u128(), 0x4ce576fa_83dc_4f88_951c_9d0782b4e376);
+    fn the_window_class_is_the_on_screen_keyboards() {
+        // (a wrong class name would make every click start another keyboard instead of putting the open one away)
+        assert_eq!(super::OSK_CLASS.to_string().unwrap(), "OSKMainClass");
     }
 }
