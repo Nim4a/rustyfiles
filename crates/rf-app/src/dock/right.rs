@@ -130,11 +130,8 @@ impl RightIsland {
                 }
             })
             .detach();
-        }
-        {
             // The input language of the window in front (issue 21: "i don't see language switcher icon"). Read on a worker, which
-            // comes back when it changed (or after a while, so that the looking ends with the island). Every monitor's island reads
-            // it: the language's button stands on a secondary monitor's island too, as Windows' other taskbars carry the indicator.
+            // comes back when it changed (or after a while, so that the looking ends with the island).
             cx.spawn(async move |this, cx| {
                 let mut last = rf_win::inputlang::Current::default();
                 loop {
@@ -276,22 +273,18 @@ impl RightIsland {
 
     /// The island's own buttons to draw now, in the user's order and without the ones the user hid (the settings `dock_status_order`
     /// and `dock_status_hidden`; `status_order::drawn`: the IME's mode with the input language). Safe removal is among them only while
-    /// there is something to remove. A secondary monitor's island has the input language (and its IME's mode) only, as Windows'
-    /// other taskbars carry the language indicator: the network and the volume symbols and the tray strip stay on the primary
-    /// monitor's.
+    /// there is something to remove. They are the primary monitor's: a secondary monitor's island has none.
     fn status_buttons(&self, cx: &App) -> Vec<Status> {
+        if !self.mon.is_home() {
+            return Vec::new();
+        }
         let (removable, languages, mode) = (!super::eject_view::drives(cx).is_empty(), self.lang.languages(), !self.lang.ime.is_empty() || self.ime_off());
         let list = match cx.try_global::<crate::settings::Settings>() {
             Some(s) => status_order::drawn(&s.dock_status_order, &s.dock_status_hidden, removable, languages, mode, super::sysstate::has_battery(cx)),
             None => status_order::drawn(&[], &[], removable, languages, mode, super::sysstate::has_battery(cx)),
         };
-        if !self.mon.is_home() {
-            return list.into_iter().filter(|s| matches!(s, Status::Language | Status::ImeMode)).collect();
-        }
         // the tray strip leaves Windows' own icon out while its button is drawn here, and takes it back when the user hides the
-        // button, so the icon falls back to the strip and its ^ panel instead of vanishing from both (issue 2741). Only the home
-        // island tells it: that state is one for the whole process, and a secondary island's list (the language alone) says
-        // nothing about the network, the volume or the battery.
+        // button, so the icon falls back to the strip and its ^ panel instead of vanishing from both (issue 2741)
         let buttons = rf_win::trayhost::own_icons::OwnButtons {
             volume: list.contains(&Status::Volume),
             network: list.contains(&Status::Network),
@@ -442,14 +435,7 @@ impl RightIsland {
         if self.mon.is_home() {
             plan::right_width_for(&self.lines, self.status_buttons(cx).len()) + self.tray_extra + if show_desktop_on(cx) { plan::SHOW_DESKTOP_EXTRA } else { 0.0 }
         } else {
-            // (a secondary monitor's island: its own buttons (the input language) before the clock, then the bell if the layout gave
-            // it room)
-            let buttons = self.status_buttons(cx).len();
-            plan::SIDE_PAD
-                + plan::status_block(buttons)
-                + plan::clock_width(&self.lines)
-                + if self.content.bell { plan::RIGHT_GAP + plan::BUTTON } else { 0.0 }
-                + plan::SIDE_PAD
+            plan::right_width_secondary(plan::clock_width(&self.lines), self.content.bell)
         }
     }
 
@@ -600,18 +586,13 @@ impl RightIsland {
         }
         let down = (height - rf_win::dock::layout::SIDE_HEIGHT) / 2.0;
         let hit = controls.iter().position(|b| point.0 >= b[0] && point.0 < b[0] + b[2] && point.1 >= b[1] + down && point.1 < b[1] + down + b[3])?;
-        let buttons = self.status_buttons(cx);
         if !self.mon.is_home() {
-            // (a secondary monitor's island: its own button first (the input language), then the clock and the bell)
-            return Some(match buttons.get(hit) {
-                Some(s) => Spot::Status(*s),
-                None if hit == buttons.len() => Spot::Clock,
-                None => Spot::Bell,
-            });
+            return Some(if hit == 0 { Spot::Clock } else { Spot::Bell });
         }
         let shape = super::tray_strip::shape(cx);
         let visible = shape.map_or(0, |s| s.visible);
         let has_chevron = shape.is_some_and(|s| s.chevron);
+        let buttons = self.status_buttons(cx);
         classify_home_hit(hit, visible, has_chevron, &buttons, for_menu)
     }
 
@@ -628,7 +609,7 @@ impl RightIsland {
             }
             c
         } else {
-            super::empty::right_controls_secondary_with(clock_width, self.content.bell, self.status_buttons(cx).len())
+            super::empty::right_controls_secondary(clock_width, self.content.bell)
         }
     }
 
@@ -663,11 +644,10 @@ impl RightIsland {
             let cells = shape.map_or(0, |s| s.visible + usize::from(s.chevron));
             (super::empty::right_controls(clock_w, shape, self.tray_extra, self.status_buttons(cx).len()), cells)
         } else {
-            (super::empty::right_controls_secondary_with(clock_w, self.content.bell, self.status_buttons(cx).len()), 0)
+            (super::empty::right_controls_secondary(clock_w, self.content.bell), 0)
         };
         let buttons = self.status_buttons(cx);
-        // (a secondary island's own button (the input language) stands before its clock too)
-        let clock_ix = first_button + buttons.len();
+        let clock_ix = if self.mon.is_home() { first_button + buttons.len() } else { 0 };
         let (ix, text) = match which {
             OwnTip::Status(s) => (
                 first_button + buttons.iter().position(|b| *b == s)?,

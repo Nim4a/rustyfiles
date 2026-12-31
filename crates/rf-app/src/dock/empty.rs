@@ -42,20 +42,6 @@ pub fn right_controls_secondary(clock_width: f32, bell: bool) -> Vec<Box4> {
     out
 }
 
-/// A secondary monitor's right island with `buttons` of its own buttons before the clock (the input language stands on every
-/// monitor's island here, as Windows' own taskbars carry it): the boxes of [`right_controls_secondary`], moved right by the
-/// buttons and their separator, and the bell only when there was room for it. Dock units.
-pub fn right_controls_secondary_with(clock_width: f32, bell: bool, buttons: usize) -> Vec<Box4> {
-    if buttons == 0 {
-        return right_controls_secondary(clock_width, bell);
-    }
-    let mut out = right_controls(clock_width, None, 0.0, buttons);
-    if !bell {
-        out.pop();
-    }
-    out
-}
-
 /// What the tray strip shows in the right island: how many icon cells and whether there is a chevron.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TrayShape {
